@@ -256,8 +256,19 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
       return entry.file.slice(start, start + entry.size, "video/mp4");
     });
   }
+  // An unzipped "videos" folder next to index.html also works. Check that it is really there
+  // (one test load of a single video), so cards never show for videos that cannot play.
+  var folderOK = false;
+  if (location.protocol === "file:" && LOCAL.length) {
+    var probe = document.createElement("video");
+    probe.preload = "metadata";
+    probe.muted = true;
+    probe.onloadedmetadata = function () { folderOK = true; probe.removeAttribute("src"); probe.load(); packsChanged(); };
+    probe.onerror = function () { probe.removeAttribute("src"); };
+    probe.src = LOCAL[0].file;
+  }
   function isSaved(v) {
-    return !!v.local && (packIndex.has(baseName(v.file)) || location.protocol === "file:");
+    return !!v.local && (packIndex.has(baseName(v.file)) || folderOK);
   }
 
   // The pack file handles are kept in IndexedDB, so you pick the ZIPs only once.
@@ -345,7 +356,7 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
 
   function savedCount() {
     var n = 0;
-    LOCAL.forEach(function (v) { if (packIndex.has(baseName(v.file))) n++; });
+    LOCAL.forEach(function (v) { if (isSaved(v)) n++; });
     return n;
   }
   function packsChanged() {
@@ -354,7 +365,7 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
     packsBtn.textContent = packs.needPermission.length ? "Turn on saved videos"
       : saved ? saved + " saved" : "Add video packs";
     packsBtn.title = saved ? "Add more video packs" : "Pick the litetube-videos ZIP files in Downloads";
-    packsBtn.hidden = !LOCAL.length || location.protocol === "file:";
+    packsBtn.hidden = !LOCAL.length;
     // The lists show only videos that can play, so build them again.
     feeds.clear();
     lastFeed = null;
@@ -364,7 +375,7 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
   function updateBanner() {
     var home = !/^#\/?(watch|search)/.test(location.hash);
     var msg = null, saved = savedCount();
-    if (!LOCAL.length || location.protocol === "file:" || !home) msg = null;
+    if (!LOCAL.length || !home || folderOK) msg = null;
     else if (packs.needPermission.length) msg = "Chrome needs one click to open your video packs again. Tip: choose “Allow on every visit”.";
     else if (!saved && !packs.stored) msg = "Download the video packs, then click Add video packs and pick them in Downloads. You do not need to unzip or move them.";
     else if (packs.missing.length) msg = "Some packs moved or were deleted: " + packs.missing.join(", ") + ". Click Add video packs and pick them again.";

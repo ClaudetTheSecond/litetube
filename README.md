@@ -37,10 +37,12 @@ LiteTube updates itself. When a new version is on GitHub, the app loads it the n
 it opens with internet. You do not download anything again. New video packs show on the
 Releases page, and the app tells you how many videos are not saved yet.
 
-## Use it without internet access to GitHub (optional)
+## Use a downloaded copy (optional)
 
-You can also use **Code > Download ZIP**, unzip the packs into a `videos` folder next to
-`index.html`, and open `index.html`. This copy does not update itself.
+You can also click **Code > Download ZIP**, open `index.html` from it, click
+**Add video packs** and pick the 3 pack ZIPs. You do not need to unzip the packs.
+A downloaded copy does **not** update itself: download it again to get a new version.
+The link above always has the newest version.
 
 ## Keys
 
