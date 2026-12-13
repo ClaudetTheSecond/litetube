@@ -357,8 +357,10 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
           return dbPut(h.name, h);
         }).catch(function (err) { packError(h.name, err); });
       }));
-    }).then(function () { return loadPacks(true); })
-      .catch(function () {});   // the user closed the picker
+    }).then(function () { return loadPacks(true); }, function (err) {
+      // AbortError: the user closed the picker. Anything else: use the plain file input.
+      if (!err || err.name !== "AbortError") document.getElementById("pack-input").click();
+    });
   }
   document.getElementById("pack-input").addEventListener("change", function (e) {
     // Fallback for browsers without the file picker API: works until the tab closes.
@@ -372,9 +374,8 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
   var started = false;
   var packsBtn = document.getElementById("packs-btn");
   var banner = document.getElementById("banner");
-  packsBtn.onclick = function () {
-    if (packs.needPermission.length) loadPacks(true); else addPacks();
-  };
+  // The header button always opens the picker. Turning old packs back on is the banner's job.
+  packsBtn.onclick = addPacks;
 
   function savedCount() {
     var n = 0;
@@ -390,12 +391,10 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
   }
   function packsChanged() {
     var saved = savedCount();
-    packsBtn.classList.toggle("need", !!packs.needPermission.length);
-    packsBtn.textContent = packs.needPermission.length ? "Turn on saved videos"
-      : saved ? saved + " saved" : "Add video packs";
+    packsBtn.textContent = saved ? "+ Add videos (" + saved + " saved)" : "+ Add videos";
     packsBtn.title = (saved ? "Add more video packs" : "Pick the litetube-videos ZIP files in Downloads") +
       " (this copy lists " + LOCAL.length + " videos)";
-    packsBtn.hidden = !LOCAL.length;
+    packsBtn.hidden = false;
     // The lists show only videos that can play, so build them again.
     feeds.clear();
     lastFeed = null;
@@ -426,7 +425,7 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
     banner.hidden = !msg;
     if (!msg) return;
     var btn = el("button", { class: "btn", type: "button", text: packs.needPermission.length ? "Turn on" : "Add video packs" });
-    btn.onclick = packsBtn.onclick;
+    btn.onclick = packs.needPermission.length ? function () { loadPacks(true); } : addPacks;
     banner.replaceChildren(el("p", { text: msg }),
       packs.needPermission.length ? null : el("a", { href: link, target: "_blank", rel: "noopener", text: linkText }), btn);
   }
