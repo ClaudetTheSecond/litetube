@@ -201,12 +201,17 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
   "use strict";
 
   // ---------- local library ----------
+  var CATEGORY_NAMES = { blender: "Blender open movie", cartoons: "Classic cartoon", gaming: "Gaming", science: "Science and space", animation: "Animation" };
+  var CATEGORY_WORDS = {
+    blender: "blender open movie animation", cartoons: "cartoon classic old",
+    gaming: "gaming game gameplay", science: "science space nature", animation: "animation animated cartoon short"
+  };
   var LOCAL = (window.LIBRARY || []).map(function (v) {
     return {
       id: v.id, title: v.title, creator: v.creator || "", year: v.year || "",
       category: v.category, license: v.license, seconds: v.seconds,
-      time: v.seconds ? clock(v.seconds) : "", file: v.file, thumb: v.thumb, local: true,
-      hay: (v.title + " " + (v.creator || "") + " " + (v.year || "") + " " + (v.category === "blender" ? "blender open movie animation" : "cartoon classic")).toLowerCase()
+      time: v.seconds ? clock(v.seconds) : "", file: v.file, thumb: v.thumb, local: true, pack: v.pack || 0,
+      hay: (v.title + " " + (v.creator || "") + " " + (v.year || "") + " " + (CATEGORY_WORDS[v.category] || "")).toLowerCase()
     };
   });
   var LOCAL_BY_ID = new Map(LOCAL.map(function (v) { return [v.id, v]; }));
@@ -379,7 +384,14 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
     else if (packs.needPermission.length) msg = "Chrome needs one click to open your video packs again. Tip: choose “Allow on every visit”.";
     else if (!saved && !packs.stored) msg = "Download the video packs, then click Add video packs and pick them in Downloads. You do not need to unzip or move them.";
     else if (packs.missing.length) msg = "Some packs moved or were deleted: " + packs.missing.join(", ") + ". Click Add video packs and pick them again.";
-    else if (saved < LOCAL.length) msg = saved + " of " + LOCAL.length + " videos are in your packs. Add the other packs to see all of them.";
+    else if (saved < LOCAL.length) {
+      var missing = [];
+      LOCAL.forEach(function (v) { if (v.pack && !isSaved(v) && missing.indexOf(v.pack) === -1) missing.push(v.pack); });
+      missing.sort(function (a, b) { return a - b; });
+      msg = missing.length
+        ? "Add pack" + (missing.length > 1 ? "s " : " ") + missing.join(", ").replace(/, (\d+)$/, " and $1") + " to see " + (LOCAL.length - saved) + " more videos."
+        : saved + " of " + LOCAL.length + " videos are in your packs. Add the other packs to see all of them.";
+    }
     banner.hidden = !msg;
     if (!msg) return;
     var btn = el("button", { class: "btn", type: "button", text: packs.needPermission.length ? "Turn on" : "Add video packs" });
@@ -396,15 +408,33 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
       var j = Math.floor(seed / 233280 * (i + 1));
       var t = a[i]; a[i] = a[j]; a[j] = t;
     }
-    // Blender movies go first: they are the newest and best looking.
-    return a.filter(function (v) { return v.category === "blender"; }).concat(a.filter(function (v) { return v.category !== "blender"; }));
+    // Take one video from each category in turn, so the home page shows every kind.
+    var groups = {}, order = [];
+    a.forEach(function (v) {
+      if (!groups[v.category]) { groups[v.category] = []; order.push(v.category); }
+      groups[v.category].push(v);
+    });
+    var out = [];
+    for (var row = 0; out.length < a.length; row++) {
+      order.forEach(function (c) { if (row < groups[c].length) out.push(groups[c][row]); });
+    }
+    return out;
   }
 
+  function inCategory(list) {
+    return function () { return LOCAL.filter(function (v) { return list.indexOf(v.category) !== -1; }); };
+  }
   var CHIPS = [
     { key: "all", label: "All", local: function () { return mixed(LOCAL); } },
-    { key: "cartoons", label: "Cartoons", local: function () { return LOCAL.filter(function (v) { return v.category === "cartoons"; }); } },
-    { key: "blender", label: "Open movies", local: function () { return LOCAL.filter(function (v) { return v.category === "blender"; }); } }
-  ];
+    { key: "continue", label: "Continue watching", local: function () {
+      return LOCAL.filter(function (v) { return +localStorage.getItem("pos:" + v.id + ":0") > 10; });
+    } },
+    { key: "gaming", label: "Gaming", local: inCategory(["gaming"]) },
+    { key: "science", label: "Science & space", local: inCategory(["science"]) },
+    { key: "animation", label: "Animation", local: inCategory(["animation", "blender"]) },
+    { key: "cartoons", label: "Classic cartoons", local: inCategory(["cartoons"]) },
+    { key: "blender", label: "Open movies", local: inCategory(["blender"]) }
+  ].filter(function (c) { return c.key === "all" || c.local().length; });   // hide empty chips
 
   var app = document.getElementById("app");
   var chipBar = document.getElementById("chips");
@@ -750,7 +780,7 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
       renderInfo(main, side, next, player, id, {
         title: local.title,
         creator: local.creator || "Unknown",
-        stats: [local.category === "blender" ? "Blender open movie" : "Classic cartoon", local.year].filter(Boolean).join("  \u2022  "),
+        stats: [CATEGORY_NAMES[local.category] || "", local.year].filter(Boolean).join("  \u2022  "),
         desc: "",
         license: local.license,
         parts: [{ src: src, label: local.title, seconds: local.seconds }]

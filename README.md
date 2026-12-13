@@ -3,7 +3,8 @@
 A light, YouTube-style video app for a Chromebook: **https://claudetthesecond.github.io/litetube/**
 Install it from Chrome once. It updates itself and works offline.
 
-- **Offline library.** About 5 GB of classic cartoons and Blender open movies, shrunk to 480p.
+- **Offline library.** About 10 GB (390 videos, 50 hours) at 480p: classic cartoons, Blender open movies,
+  NASA space videos, game speedruns and long plays, science films and independent animation.
   They play with no internet.
 - **Local only.** LiteTube shows and plays only the videos in your packs. It never contacts
   another site, and a security rule in the page blocks all outside requests.
@@ -21,9 +22,9 @@ All videos are public domain or Creative Commons. Each watch page shows the lice
 1. Open **https://claudetthesecond.github.io/litetube/** in Chrome.
 2. Install it: click the install icon at the right end of the address bar (or menu > **Cast, save and share > Install page as app**).
    LiteTube then opens like an app, also with no internet.
-3. Download the 3 video packs from the [Releases page](https://github.com/ClaudetTheSecond/litetube/releases/latest).
+3. Download all video packs (6 now) from the [Releases page](https://github.com/ClaudetTheSecond/litetube/releases/latest).
    Leave them in **Downloads**. Do not unzip or move them.
-4. In LiteTube, click **Add video packs** and select the 3 ZIP files in Downloads (Ctrl+click to select more than one).
+4. In LiteTube, click **Add video packs** and select the ZIP files in Downloads (Ctrl+click to select more than one).
 
 LiteTube plays the videos straight from inside the ZIP files. It remembers the packs.
 On a later visit, Chrome can ask for one click ("Turn on saved videos"). Choose
@@ -40,7 +41,7 @@ Releases page, and the app tells you how many videos are not saved yet.
 ## Use a downloaded copy (optional)
 
 You can also click **Code > Download ZIP**, open `index.html` from it, click
-**Add video packs** and pick the 3 pack ZIPs. You do not need to unzip the packs.
+**Add video packs** and pick the pack ZIPs. You do not need to unzip the packs.
 A downloaded copy does **not** update itself: download it again to get a new version.
 The link above always has the newest version.
 
@@ -59,15 +60,19 @@ python tools/build_library.py build
 python tools/build_library.py packs
 ```
 
-- `select` picks the videos and writes `tools/selection.json`. It keeps only free-license
+- `select` picks the first library and `more` adds NASA videos and curated archive.org gaming,
+  science and animation. Both write `tools/selection.json`. It keeps only free-license
   items, and it removes adult titles, wartime propaganda and racist cartoons with a word list.
 - `build` downloads each video, shrinks it to 480p H.264, makes a thumbnail and writes
-  `library.js`. It stops at about 5 GB. You can stop and start it again: it keeps finished videos.
-- `packs` puts the videos into ZIP packs of at most 1.9 GB in `dist/` for a GitHub Release.
+  `library.js`. It stops at about 10 GB. You can stop and start it again: it keeps finished videos.
+- `packs` puts new videos into new ZIP packs of at most 1.9 GB in `dist/`. Old packs never change,
+  so people keep the packs they already have. It also writes the pack number of each video into `library.js`.
 
 To change the size limit, edit `BUDGET_BYTES` at the top of `tools/build_library.py`.
 
 ## Credits
 
-Blender open movies © Blender Foundation, CC BY. Classic cartoons are public domain.
+Blender open movies © Blender Foundation, CC BY. NASA videos are not copyrighted.
+Classic cartoons and Prelinger films are public domain. Game and animation videos carry the
+Creative Commons license their creators chose (shown on each watch page).
 The full list with licenses is in `library.js`.
