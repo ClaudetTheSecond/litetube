@@ -7,6 +7,8 @@ Open `index.html` and it works.
   They play with no internet.
 - **Online extras.** When you have internet, the chips with a globe icon and the search also
   find free-license videos on the [Internet Archive](https://archive.org).
+- **No unzipping.** The site plays the videos straight from the downloaded ZIP packs.
+- **Resume.** Each video starts again where you stopped.
 - **Light.** One HTML file with no framework and no tracking. The grid keeps only the cards
   near the screen in the page and drops the images of cards that scroll away.
   This keeps memory low on a Chromebook, also after thousands of results.
@@ -17,25 +19,29 @@ All videos are public domain or Creative Commons. Each watch page shows the lice
 
 ## Set it up on a Chromebook
 
-1. On this repo's page, click **Code > Download ZIP**.
-2. Open **Files**, open **Downloads**, and double-click the ZIP. Copy the `litetube-main` folder into **My files**.
-3. Open the **Releases** page of this repo. Download `litetube-videos-1.zip`, `litetube-videos-2.zip` and the other packs.
-4. Open each pack and copy its `videos` folder into `litetube-main`. When Files asks, merge the folders.
-5. Double-click `litetube-main/index.html`. Chrome opens LiteTube.
+1. Open **https://claudetthesecond.github.io/litetube/** in Chrome.
+2. Install it: click the install icon at the right end of the address bar (or menu > **Cast, save and share > Install page as app**).
+   LiteTube then opens like an app, also with no internet.
+3. Download the 3 video packs from the [Releases page](https://github.com/ClaudetTheSecond/litetube/releases/latest).
+   Leave them in **Downloads**. Do not unzip or move them.
+4. In LiteTube, click **Add video packs** and select the 3 ZIP files in Downloads (Ctrl+click to select more than one).
 
-The folder must look like this:
+LiteTube plays the videos straight from inside the ZIP files. It remembers the packs.
+On a later visit, Chrome can ask for one click ("Turn on saved videos"). Choose
+**Allow on every visit** and it does not ask again.
 
-```
-litetube-main/
-  index.html
-  library.js
-  thumbs/   (one picture per video)
-  videos/   (the MP4 files from the packs)
-```
+If a pack is missing, its videos play from archive.org when you have internet.
 
-If you skip a pack, LiteTube still lists its videos. With internet, it plays them from archive.org.
+## Updates
 
-Tip: bookmark the page in Chrome (Ctrl+D), so you can open it again with one click.
+LiteTube updates itself. When a new version is on GitHub, the app loads it the next time
+it opens with internet. You do not download anything again. New video packs show on the
+Releases page, and the app tells you how many videos are not saved yet.
+
+## Use it without internet access to GitHub (optional)
+
+You can also use **Code > Download ZIP**, unzip the packs into a `videos` folder next to
+`index.html`, and open `index.html`. This copy does not update itself.
 
 ## Keys
 

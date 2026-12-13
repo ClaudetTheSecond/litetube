@@ -6,6 +6,9 @@
 <meta name="referrer" content="no-referrer">
 <title>LiteTube</title>
 <link rel="preconnect" href="https://archive.org">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#0f0f0f">
 <style>
 :root {
   --bg: #0f0f0f;
@@ -48,7 +51,18 @@ button { font: inherit; color: inherit; }
 }
 .search button:hover { background: var(--hover); }
 .search svg { width: 22px; height: 22px; fill: var(--text); }
-.top-spacer { width: 120px; flex: none; }
+.packs-btn {
+  flex: none; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 18px;
+  background: none; font-weight: 500; cursor: pointer; white-space: nowrap;
+}
+.packs-btn:hover { background: var(--raised); }
+.packs-btn.need { background: #263850; border-color: #3ea6ff; color: #cfe3ff; }
+.banner {
+  margin: 4px 24px 8px; padding: 12px 16px; border-radius: 12px; background: #1d2a3a; color: #dbe9ff;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+}
+.banner p { margin: 0; flex: 1; min-width: 240px; }
+.banner a { color: var(--focus); }
 
 /* Category chips */
 .chips {
@@ -151,12 +165,13 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
 
 @media (max-width: 1000px) {
   .watch { grid-template-columns: 1fr; }
-  .top-spacer { display: none; }
 }
 @media (max-width: 600px) {
   main { padding: 8px 12px 32px; }
   .chips { padding: 8px 12px; }
   .logo span { display: none; }
+  .packs-btn { padding: 0 10px; }
+  .banner { margin: 4px 12px 8px; }
 }
 </style>
 </head>
@@ -170,9 +185,11 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
     <input id="q" type="search" placeholder="Search" aria-label="Search" autocomplete="off" enterkeyhint="search">
     <button type="submit" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.87 20.17l-5.59-5.59A7.46 7.46 0 0016.5 9.5 7.5 7.5 0 109 17c1.85 0 3.54-.67 4.85-1.78l5.59 5.59.71-.71-.28.07zM3 9.5a6.5 6.5 0 1113 0 6.5 6.5 0 01-13 0z"/></svg></button>
   </form>
-  <div class="top-spacer"></div>
+  <button id="packs-btn" class="packs-btn" type="button"></button>
 </header>
+<input type="file" id="pack-input" accept=".zip,application/zip" multiple hidden>
 <nav class="chips" id="chips" aria-label="Categories"></nav>
+<div id="banner" class="banner" hidden></div>
 <main id="app" aria-live="polite"></main>
 
 <script src="library.js"></script>
@@ -193,6 +210,169 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
     };
   });
   var LOCAL_BY_ID = new Map(LOCAL.map(function (v) { return [v.id, v]; }));
+  function baseName(path) { return String(path).split("/").pop(); }
+
+  // ---------- video packs: play MP4s straight from the downloaded ZIPs ----------
+  // The packs are "stored" ZIPs (no compression), so each MP4 is one unbroken byte range
+  // inside the ZIP. A Blob slice of that range plays like a normal file: nothing is unzipped,
+  // copied or loaded into memory. The browser reads from disk only what the player asks for.
+  var RELEASE_URL = "https://github.com/ClaudetTheSecond/litetube/releases/latest";
+  var packIndex = new Map();   // "Sintel.mp4" -> { file, lho, size }
+  var packs = { stored: 0, ready: 0, needPermission: [], missing: [], sessionOnly: false };
+  var CAN_REMEMBER = "showOpenFilePicker" in window && "indexedDB" in window;
+
+  function u16(dv, o) { return dv.getUint16(o, true); }
+  function u32(dv, o) { return dv.getUint32(o, true); }
+
+  function indexZip(file) {
+    var tailLen = Math.min(file.size, 22 + 65535);
+    return file.slice(file.size - tailLen).arrayBuffer().then(function (buf) {
+      var tail = new DataView(buf), i;
+      for (i = tailLen - 22; i >= 0; i--) if (u32(tail, i) === 0x06054b50) break;
+      if (i < 0) throw new Error("not a ZIP file");
+      var cdSize = u32(tail, i + 12), cdOff = u32(tail, i + 16);
+      if (cdOff === 0xffffffff) throw new Error("ZIP64 is not supported");
+      return file.slice(cdOff, cdOff + cdSize).arrayBuffer();
+    }).then(function (buf) {
+      var cd = new DataView(buf), dec = new TextDecoder(), found = 0, p = 0;
+      while (p + 46 <= cd.byteLength && u32(cd, p) === 0x02014b50) {
+        var method = u16(cd, p + 10), size = u32(cd, p + 20);
+        var n = u16(cd, p + 28), e = u16(cd, p + 30), c = u16(cd, p + 32), lho = u32(cd, p + 42);
+        var name = dec.decode(new Uint8Array(buf, p + 46, n));
+        if (method === 0 && /\.mp4$/i.test(name)) {
+          packIndex.set(baseName(name), { file: file, lho: lho, size: size });
+          found++;
+        }
+        p += 46 + n + e + c;
+      }
+      return found;
+    });
+  }
+  function packBlob(entry) {
+    return entry.file.slice(entry.lho, entry.lho + 30).arrayBuffer().then(function (buf) {
+      var h = new DataView(buf);
+      if (u32(h, 0) !== 0x04034b50) throw new Error("broken ZIP entry");
+      var start = entry.lho + 30 + u16(h, 26) + u16(h, 28);
+      return entry.file.slice(start, start + entry.size, "video/mp4");
+    });
+  }
+  function isSaved(v) {
+    return !!v.local && (packIndex.has(baseName(v.file)) || location.protocol === "file:");
+  }
+
+  // The pack file handles are kept in IndexedDB, so you pick the ZIPs only once.
+  function db() {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open("litetube", 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore("packs"); };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+  }
+  function dbAll() {
+    return db().then(function (d) {
+      return new Promise(function (res, rej) {
+        var out = [], req = d.transaction("packs").objectStore("packs").openCursor();
+        req.onsuccess = function () {
+          var c = req.result;
+          if (c) { out.push(c.value); c.continue(); } else res(out);
+        };
+        req.onerror = function () { rej(req.error); };
+      });
+    });
+  }
+  function dbPut(key, value) {
+    return db().then(function (d) {
+      return new Promise(function (res, rej) {
+        var tx = d.transaction("packs", "readwrite");
+        tx.objectStore("packs").put(value, key);
+        tx.oncomplete = res;
+        tx.onerror = function () { rej(tx.error); };
+      });
+    });
+  }
+
+  // interactive: true only inside a click, because Chrome asks for permission only then.
+  function loadPacks(interactive) {
+    if (!CAN_REMEMBER) return Promise.resolve();
+    return dbAll().then(function (handles) {
+      packIndex.clear();
+      var state = { stored: handles.length, ready: 0, needPermission: [], missing: [], sessionOnly: false };
+      return handles.reduce(function (chain, h) {
+        return chain.then(function () {
+          return h.queryPermission({ mode: "read" }).then(function (perm) {
+            return perm === "granted" || !interactive ? perm : h.requestPermission({ mode: "read" });
+          }).then(function (perm) {
+            if (perm !== "granted") { state.needPermission.push(h); return; }
+            return h.getFile().then(indexZip).then(function () { state.ready++; })
+              .catch(function () { state.missing.push(h.name); });
+          });
+        });
+      }, Promise.resolve()).then(function () { packs = state; });
+    }).catch(function () {}).then(packsChanged);
+  }
+
+  function addPacks() {
+    if (!CAN_REMEMBER) { document.getElementById("pack-input").click(); return; }
+    window.showOpenFilePicker({
+      multiple: true, startIn: "downloads", id: "litetube-packs",
+      types: [{ description: "LiteTube video packs", accept: { "application/zip": [".zip"] } }]
+    }).then(function (handles) {
+      return Promise.all(handles.map(function (h) {
+        // Keep only ZIPs that really hold MP4 videos.
+        return h.getFile().then(indexZip).then(function (found) {
+          if (found) return dbPut(h.name, h);
+        }).catch(function () {});
+      }));
+    }).then(function () { return loadPacks(true); })
+      .catch(function () {});   // the user closed the picker
+  }
+  document.getElementById("pack-input").addEventListener("change", function (e) {
+    // Fallback for browsers without the file picker API: works until the tab closes.
+    Promise.all([].map.call(e.target.files, function (f) { return indexZip(f).catch(function () { return 0; }); }))
+      .then(function () {
+        packs = { stored: e.target.files.length, ready: e.target.files.length, needPermission: [], missing: [], sessionOnly: true };
+        packsChanged();
+      });
+  });
+
+  var packsBtn = document.getElementById("packs-btn");
+  var banner = document.getElementById("banner");
+  packsBtn.onclick = function () {
+    if (packs.needPermission.length) loadPacks(true); else addPacks();
+  };
+
+  function savedCount() {
+    var n = 0;
+    LOCAL.forEach(function (v) { if (packIndex.has(baseName(v.file))) n++; });
+    return n;
+  }
+  function packsChanged() {
+    var saved = savedCount();
+    packsBtn.classList.toggle("need", !!packs.needPermission.length);
+    packsBtn.textContent = packs.needPermission.length ? "Turn on saved videos"
+      : saved ? saved + " saved" : "Add video packs";
+    packsBtn.title = saved ? "Add more video packs" : "Pick the litetube-videos ZIP files in Downloads";
+    packsBtn.hidden = !LOCAL.length || location.protocol === "file:";
+    updateBanner();
+    // Redraw the cards on screen, so their "Saved" marks are right.
+    if (grid.feed) grid.live.forEach(function (n, i) { n._id = null; fillCard(n, grid.feed.items[i]); });
+  }
+  function updateBanner() {
+    var home = !/^#\/?(watch|search)/.test(location.hash);
+    var msg = null, saved = savedCount();
+    if (!LOCAL.length || location.protocol === "file:" || !home) msg = null;
+    else if (packs.needPermission.length) msg = "Chrome needs one click to open your video packs again. Tip: choose “Allow on every visit”.";
+    else if (!saved && !packs.stored) msg = "Watch offline: download the video packs, then click Add video packs and pick them in Downloads. You do not need to unzip or move them.";
+    else if (packs.missing.length) msg = "Some packs moved or were deleted: " + packs.missing.join(", ") + ". Click Add video packs and pick them again.";
+    else if (saved < LOCAL.length) msg = saved + " of " + LOCAL.length + " videos are saved. Download the other packs to watch all of them offline.";
+    banner.hidden = !msg;
+    if (!msg) return;
+    var btn = el("button", { class: "btn", type: "button", text: packs.needPermission.length ? "Turn on" : "Add video packs" });
+    btn.onclick = packsBtn.onclick;
+    banner.replaceChildren(el("p", { text: msg }),
+      packs.needPermission.length ? null : el("a", { href: RELEASE_URL, target: "_blank", rel: "noopener", text: "Download packs" }), btn);
+  }
 
   // Mix the library in a fixed order, so the home page looks varied but stays stable.
   function mixed(list) {
@@ -499,7 +679,7 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
     a._avatar.style.background = avatarColor(name);
     a._title.textContent = v.title;
     a._ch.textContent = name;
-    if (v.local) {
+    if (isSaved(v)) {
       a._meta.innerHTML = '<span class="saved">' + CHECK + "Saved</span>";
       if (v.year) a._meta.appendChild(document.createTextNode(" • " + v.year));
     } else {
@@ -577,10 +757,26 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
     function play(i, auto) {
       current = i;
       player.src = info.parts[i].src;
+      resumeKey = "pos:" + id + ":" + i;
       if (auto) player.play().catch(function () {});
       buttons.forEach(function (b, j) { b.setAttribute("aria-current", String(j === i)); });
     }
-    player.onended = function () { if (current + 1 < info.parts.length) play(current + 1, true); };
+    // Resume where you stopped (kept in this browser only).
+    var resumeKey = "", lastSave = 0;
+    player.onloadedmetadata = function () {
+      var t = +localStorage.getItem(resumeKey) || 0;
+      if (t > 10 && t < player.duration - 15) player.currentTime = t;
+    };
+    player.ontimeupdate = function () {
+      var now = Date.now();
+      if (now - lastSave < 4000 || !player.currentTime) return;
+      lastSave = now;
+      try { localStorage.setItem(resumeKey, Math.floor(player.currentTime)); } catch (e) {}
+    };
+    player.onended = function () {
+      try { localStorage.removeItem(resumeKey); } catch (e) {}
+      if (current + 1 < info.parts.length) play(current + 1, true);
+    };
     play(0, false);
 
     var descBox = el("div", { class: "desc", tabindex: "0", role: "button", "aria-expanded": "false" }, [
@@ -682,28 +878,37 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
       return;
     }
     player.poster = local.thumb;
-    // If the video pack is not unzipped yet, play the same video from archive.org.
-    player.addEventListener("error", function onErr() {
-      player.removeEventListener("error", onErr);
+    function fallback() {
       if (token !== watchToken) return;
       if (navigator.onLine) {
-        loadOnline(id, token, main, side, next, player, "This video is not in your videos folder yet, so it plays from archive.org. Unzip the video packs next to index.html to watch offline.");
+        loadOnline(id, token, main, side, next, player, "This video is not in your video packs, so it plays from archive.org.");
       } else {
-        main.replaceChildren(el("p", { class: "empty", text: "This video is not in your videos folder. Unzip the video packs next to index.html." }));
+        main.replaceChildren(el("p", { class: "empty", text: "This video is not in your video packs, and there is no internet. Click \u201cAdd video packs\u201d to pick the pack that holds it." }));
       }
-    });
-    renderInfo(main, side, next, player, id, {
-      title: local.title,
-      creator: local.creator || "Internet Archive",
-      stats: [local.category === "blender" ? "Blender open movie" : "Classic cartoon", local.year, "Saved on this device"].filter(Boolean).join("  •  "),
-      desc: "",
-      license: local.license,
-      parts: [{ src: local.file, label: local.title, seconds: local.seconds }]
-    });
+    }
+    var entry = packIndex.get(baseName(local.file));
+    var source = entry ? packBlob(entry).then(function (blob) { return (blobUrl = URL.createObjectURL(blob)); })
+      : Promise.resolve(location.protocol === "file:" ? local.file : null);   // unzipped copy next to index.html
+    source.then(function (src) {
+      if (token !== watchToken) return;
+      if (!src) { fallback(); return; }
+      player.addEventListener("error", function onErr() { player.removeEventListener("error", onErr); fallback(); });
+      renderInfo(main, side, next, player, id, {
+        title: local.title,
+        creator: local.creator || "Internet Archive",
+        stats: [local.category === "blender" ? "Blender open movie" : "Classic cartoon", local.year, entry ? "Saved on this device" : ""].filter(Boolean).join("  •  "),
+        desc: "",
+        license: local.license,
+        parts: [{ src: src, label: local.title, seconds: local.seconds }]
+      });
+    }).catch(fallback);
   }
+  var blobUrl = null;
 
   // ---------- router ----------
   function route() {
+    if (blobUrl) { URL.revokeObjectURL(blobUrl); blobUrl = null; }
+    updateBanner();
     var hash = location.hash.replace(/^#\/?/, "");
     var watch = /^watch\/(.+)$/.exec(hash);
     if (watch) { showWatch(decodeURIComponent(watch[1])); return; }
@@ -743,7 +948,13 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
   });
   window.addEventListener("hashchange", function () { grid.unmount(); route(); });
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  packsChanged();
   route();
+  loadPacks(false);
+  // Installed app + automatic updates when the site is on GitHub Pages.
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
 })();
 </script>
 </body>
