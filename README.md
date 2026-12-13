@@ -1,7 +1,7 @@
 # LiteTube
 
-A light, YouTube-style video site for a Chromebook. It needs no install and no server.
-Open `index.html` and it works.
+A light, YouTube-style video app for a Chromebook: **https://claudetthesecond.github.io/litetube/**
+Install it from Chrome once. It updates itself and works offline.
 
 - **Offline library.** About 5 GB of classic cartoons and Blender open movies, shrunk to 480p.
   They play with no internet.
