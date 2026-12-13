@@ -222,6 +222,7 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
   // inside the ZIP. A Blob slice of that range plays like a normal file: nothing is unzipped,
   // copied or loaded into memory. The browser reads from disk only what the player asks for.
   var RELEASE_URL = "https://github.com/ClaudetTheSecond/litetube/releases/latest";
+  var REPO_URL = "https://github.com/ClaudetTheSecond/litetube";
   var packIndex = new Map();   // "Sintel.mp4" -> { file, lho, size }
   var packs = { stored: 0, ready: 0, needPermission: [], missing: [], sessionOnly: false };
   var CAN_REMEMBER = "showOpenFilePicker" in window && "indexedDB" in window;
@@ -364,12 +365,20 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
     LOCAL.forEach(function (v) { if (isSaved(v)) n++; });
     return n;
   }
+  // Videos in the packs that this copy's video list does not have: the copy is older than the packs.
+  var KNOWN_FILES = new Set(LOCAL.map(function (v) { return baseName(v.file); }));
+  function unknownCount() {
+    var n = 0;
+    packIndex.forEach(function (_, name) { if (!KNOWN_FILES.has(name)) n++; });
+    return n;
+  }
   function packsChanged() {
     var saved = savedCount();
     packsBtn.classList.toggle("need", !!packs.needPermission.length);
     packsBtn.textContent = packs.needPermission.length ? "Turn on saved videos"
       : saved ? saved + " saved" : "Add video packs";
-    packsBtn.title = saved ? "Add more video packs" : "Pick the litetube-videos ZIP files in Downloads";
+    packsBtn.title = (saved ? "Add more video packs" : "Pick the litetube-videos ZIP files in Downloads") +
+      " (this copy lists " + LOCAL.length + " videos)";
     packsBtn.hidden = !LOCAL.length;
     // The lists show only videos that can play, so build them again.
     feeds.clear();
@@ -379,8 +388,13 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
   }
   function updateBanner() {
     var home = !/^#\/?(watch|search)/.test(location.hash);
-    var msg = null, saved = savedCount();
+    var msg = null, saved = savedCount(), unknown = unknownCount(), link = RELEASE_URL, linkText = "Download packs";
     if (!LOCAL.length || !home || folderOK) msg = null;
+    else if (unknown) {
+      msg = "Your packs have " + unknown + " videos that this copy of LiteTube does not know. This copy is old. " +
+        "Download the newest LiteTube ZIP (Code, then Download ZIP) and open the index.html inside it.";
+      link = REPO_URL; linkText = "Get the newest LiteTube";
+    }
     else if (packs.needPermission.length) msg = "Chrome needs one click to open your video packs again. Tip: choose “Allow on every visit”.";
     else if (!saved && !packs.stored) msg = "Download the video packs, then click Add video packs and pick them in Downloads. You do not need to unzip or move them.";
     else if (packs.missing.length) msg = "Some packs moved or were deleted: " + packs.missing.join(", ") + ". Click Add video packs and pick them again.";
@@ -397,7 +411,7 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
     var btn = el("button", { class: "btn", type: "button", text: packs.needPermission.length ? "Turn on" : "Add video packs" });
     btn.onclick = packsBtn.onclick;
     banner.replaceChildren(el("p", { text: msg }),
-      packs.needPermission.length ? null : el("a", { href: RELEASE_URL, target: "_blank", rel: "noopener", text: "Download packs" }), btn);
+      packs.needPermission.length ? null : el("a", { href: link, target: "_blank", rel: "noopener", text: linkText }), btn);
   }
 
   // Mix the library in a fixed order, so the home page looks varied but stays stable.
