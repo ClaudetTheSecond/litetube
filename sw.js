@@ -1,8 +1,8 @@
 // LiteTube service worker: the app opens offline and updates itself.
 // - Page and video list: network first, so a new version arrives on the next visit.
 // - Thumbnails and icons: cache first, they never change.
-// - Videos (archive.org, or Blob slices of your packs) never pass through here.
-var CACHE = "litetube-v2";
+// - Videos are Blob slices of your packs and never pass through here.
+var CACHE = "litetube-v3";
 var CORE = ["./", "./index.html", "./library.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", function (e) {

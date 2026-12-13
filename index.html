@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>LiteTube</title>
-<link rel="preconnect" href="https://archive.org">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0f0f0f">
@@ -195,8 +195,8 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
 <script src="library.js"></script>
 <script>
 // LiteTube: one file. Local videos first (videos/ + thumbs/ + library.js next to this file),
-// plus free-license archive.org videos when there is internet.
-// Routes: #/  #/c/<chip>  #/search?q=<words>  #/watch/<archive id>
+// Local only: it shows and plays only the videos in your packs and never calls another site.
+// Routes: #/  #/c/<chip>  #/search?q=<words>  #/watch/<id>
 (function () {
   "use strict";
 
@@ -336,6 +336,7 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
       });
   });
 
+  var started = false;
   var packsBtn = document.getElementById("packs-btn");
   var banner = document.getElementById("banner");
   packsBtn.onclick = function () {
@@ -354,18 +355,20 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
       : saved ? saved + " saved" : "Add video packs";
     packsBtn.title = saved ? "Add more video packs" : "Pick the litetube-videos ZIP files in Downloads";
     packsBtn.hidden = !LOCAL.length || location.protocol === "file:";
-    updateBanner();
-    // Redraw the cards on screen, so their "Saved" marks are right.
-    if (grid.feed) grid.live.forEach(function (n, i) { n._id = null; fillCard(n, grid.feed.items[i]); });
+    // The lists show only videos that can play, so build them again.
+    feeds.clear();
+    lastFeed = null;
+    if (!started || !/^#\/?watch\//.test(location.hash)) { started = true; grid.unmount(); route(); }
+    else updateBanner();
   }
   function updateBanner() {
     var home = !/^#\/?(watch|search)/.test(location.hash);
     var msg = null, saved = savedCount();
     if (!LOCAL.length || location.protocol === "file:" || !home) msg = null;
     else if (packs.needPermission.length) msg = "Chrome needs one click to open your video packs again. Tip: choose “Allow on every visit”.";
-    else if (!saved && !packs.stored) msg = "Watch offline: download the video packs, then click Add video packs and pick them in Downloads. You do not need to unzip or move them.";
+    else if (!saved && !packs.stored) msg = "Download the video packs, then click Add video packs and pick them in Downloads. You do not need to unzip or move them.";
     else if (packs.missing.length) msg = "Some packs moved or were deleted: " + packs.missing.join(", ") + ". Click Add video packs and pick them again.";
-    else if (saved < LOCAL.length) msg = saved + " of " + LOCAL.length + " videos are saved. Download the other packs to watch all of them offline.";
+    else if (saved < LOCAL.length) msg = saved + " of " + LOCAL.length + " videos are in your packs. Add the other packs to see all of them.";
     banner.hidden = !msg;
     if (!msg) return;
     var btn = el("button", { class: "btn", type: "button", text: packs.needPermission.length ? "Turn on" : "Add video packs" });
@@ -386,33 +389,15 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
     return a.filter(function (v) { return v.category === "blender"; }).concat(a.filter(function (v) { return v.category !== "blender"; }));
   }
 
-  // ---------- archive.org queries ----------
-  var API = "https://archive.org/advancedsearch.php";
-  var PAGE_ROWS = 60;
-  var BAD_WORDS = "sex sexy sexo nude nudity naked stag erotic erotica fetish porn porno adult exploitation burlesque striptease spanking xxx hentai nsfw";
-  var BAD = "(" + BAD_WORDS.split(" ").join(" OR ") + ")";
-  var BAD_RE = new RegExp("\\b(" + BAD_WORDS.split(" ").join("|") + ")\\b|18\\+|\\+18", "i");
-  var BASE = "mediatype:movies AND licenseurl:(*creativecommons.org* OR *publicdomain*)" +
-    ' AND format:(h.264 OR "512Kb MPEG4" OR MPEG4) -subject:' + BAD + " -title:" + BAD;
-
   var CHIPS = [
     { key: "all", label: "All", local: function () { return mixed(LOCAL); } },
     { key: "cartoons", label: "Cartoons", local: function () { return LOCAL.filter(function (v) { return v.category === "cartoons"; }); } },
-    { key: "blender", label: "Open movies", local: function () { return LOCAL.filter(function (v) { return v.category === "blender"; }); } },
-    { sep: true },
-    { key: "movies", label: "Movies", q: "collection:feature_films" },
-    { key: "morecartoons", label: "More cartoons", q: "collection:(animationandcartoons OR classic_cartoons)" },
-    { key: "tv", label: "Classic TV", q: "collection:classic_tv" },
-    { key: "scifi", label: "Sci-Fi & Horror", q: "collection:SciFi_Horror" },
-    { key: "silent", label: "Silent films", q: "collection:silent_films" },
-    { key: "edu", label: "Educational", q: "collection:prelinger" }
+    { key: "blender", label: "Open movies", local: function () { return LOCAL.filter(function (v) { return v.category === "blender"; }); } }
   ];
-  if (!LOCAL.length) CHIPS = CHIPS.slice(4);   // no library.js yet: online only
 
   var app = document.getElementById("app");
   var chipBar = document.getElementById("chips");
   var searchBox = document.getElementById("q");
-  var GLOBE = '<svg class="globe" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm6.9 6h-2.95a15.6 15.6 0 00-1.38-3.56A8.03 8.03 0 0118.9 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14a7.9 7.9 0 010-4h3.38a16.5 16.5 0 000 4H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.99 7.99 0 015.08 16zm2.95-8H5.08a7.99 7.99 0 014.33-3.56A15.6 15.6 0 008.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66a14.7 14.7 0 010-4h4.68a14.7 14.7 0 010 4zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 01-4.33 3.56zM16.36 14a16.5 16.5 0 000-4h3.38a7.9 7.9 0 010 4h-3.38z"/></svg>';
   var CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm-1.5 14.5l-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4-7 7z"/></svg>';
 
   // ---------- small helpers ----------
@@ -426,9 +411,7 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
     return n;
   }
   function first(v) { return Array.isArray(v) ? v[0] : v; }
-  var compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
-  function views(n) { return n ? compact.format(n) + " views" : ""; }
-  function thumbFor(v) { return v.local ? v.thumb : "https://archive.org/services/img/" + encodeURIComponent(v.id); }
+
   function avatarColor(name) {
     var h = 0;
     for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
@@ -439,26 +422,8 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
     var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = String(sec % 60).padStart(2, "0");
     return h ? h + ":" + String(m).padStart(2, "0") + ":" + s : m + ":" + s;
   }
-  // archive "runtime" is free text: "11:03", "01:14:43", "108 min".
-  function runtime(r) {
-    r = String(first(r) || "").trim();
-    var m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(r);
-    if (m) return clock(m[3] ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) : (+m[1]) * 60 + (+m[2]));
-    m = /^(\d+)\s*min/i.exec(r);
-    return m ? clock(+m[1] * 60) : "";
-  }
   function words(q) {
     return q.toLowerCase().split(/[^\p{L}\p{N}']+/u).map(function (w) { return w.replace(/'/g, ""); }).filter(Boolean).slice(0, 12);
-  }
-  function normalize(d) {
-    return {
-      id: d.identifier,
-      title: String(first(d.title) || d.identifier),
-      creator: String(first(d.creator) || "").trim(),
-      year: String(first(d.year) || "").slice(0, 4),
-      downloads: +d.downloads || 0,
-      time: runtime(d.runtime)
-    };
   }
   function licenseName(url) {
     if (/publicdomain/.test(url)) return "Public domain";
@@ -483,7 +448,7 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
       .map(function (x) { return x.v; });
   }
 
-  // ---------- feeds: stages of local and online results ----------
+  // ---------- feeds: lists of saved videos ----------
   var feeds = new Map();
 
   function feedFor(key, stages) {
@@ -495,29 +460,21 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
     return f;
   }
   function chipFeed(chip) {
-    return feedFor("c:" + chip.key, [chip.local ? { local: chip.local } : { q: BASE + " AND " + chip.q, sort: "downloads desc" }]);
+    return feedFor("c:" + chip.key, [{ local: chip.local }]);
   }
   function searchFeed(q) {
     var w = words(q);
-    var all = w.map(function (x) { return '"' + x + '"'; }).join(" AND ");
-    // 1: your local videos. 2: archive.org, every word in the title, most viewed first.
-    // 3: archive.org, every word somewhere else.
-    return feedFor("s:" + w.join(" "), [
-      { local: function () { return searchLocal(q); } },
-      { q: BASE + " AND title:(" + all + ")", sort: "downloads desc" },
-      { q: BASE + " AND (" + all + ") AND NOT title:(" + all + ")", sort: "downloads desc" }
-    ]);
+    return feedFor("s:" + w.join(" "), [{ local: function () { return searchLocal(q); } }]);
   }
   function addItems(feed, list) {
     list.forEach(function (v) {
       if (feed.seen.has(v.id)) return;
       feed.seen.add(v.id);
-      if (!v.local && BAD_RE.test(v.title)) return;
-      feed.items.push(LOCAL_BY_ID.get(v.id) || v);
+      if (isSaved(v)) feed.items.push(v);   // hide videos that cannot play from a pack
     });
   }
   function nextStage(feed) {
-    feed.stage++; feed.page = 1;
+    feed.stage++;
     if (feed.stage >= feed.stages.length) feed.done = true;
   }
   function changed(feed) {
@@ -527,30 +484,9 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
 
   function loadMore(feed) {
     if (feed.loading || feed.done || feed.error) return;
-    var st = feed.stages[feed.stage];
-    if (st.local) {
-      addItems(feed, st.local());
-      nextStage(feed);
-      changed(feed);
-      return;
-    }
-    feed.loading = true;
-    var params = new URLSearchParams();
-    params.set("q", st.q);
-    ["identifier", "title", "creator", "year", "downloads", "runtime"].forEach(function (f) { params.append("fl[]", f); });
-    params.append("sort[]", st.sort);
-    params.set("rows", PAGE_ROWS);
-    params.set("page", feed.page);
-    params.set("output", "json");
-    fetch(API + "?" + params)
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (data) {
-        var docs = data.response.docs;
-        addItems(feed, docs.map(normalize));
-        if (docs.length < PAGE_ROWS) nextStage(feed); else feed.page++;
-      })
-      .catch(function () { feed.error = true; })
-      .then(function () { feed.loading = false; changed(feed); });
+    addItems(feed, feed.stages[feed.stage].local());
+    nextStage(feed);
+    changed(feed);
   }
 
   // ---------- virtual grid ----------
@@ -626,14 +562,10 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
       }
 
       this.status.style.top = rows * this.rowH + "px";
-      if (feed.error) {
-        var retry = el("button", { class: "btn", type: "button", text: "Retry" });
-        retry.onclick = function () { feed.error = false; loadMore(feed); grid.update(); };
-        this.status.replaceChildren(el("p", { text: n ? "More results need internet (archive.org)." : "This needs internet (archive.org). Your saved videos are under All." }), retry);
-      } else if (!feed.done) {
+      if (!feed.done) {
         if (!this.status.querySelector(".spinner")) this.status.replaceChildren(el("div", { class: "spinner", role: "status", "aria-label": "Loading" }));
       } else {
-        this.status.replaceChildren(n ? "" : el("p", { class: "empty", text: "No videos found. Try other words." }));
+        this.status.replaceChildren(n || this.mode !== "list" ? "" : el("p", { class: "empty", text: "No saved videos match. Try other words." }));
       }
 
       // Ask for the next page before the user reaches the end.
@@ -672,19 +604,15 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
     a._id = v.id;
     a.href = "#/watch/" + encodeURIComponent(v.id);
     a.title = v.title;
-    a._img.src = thumbFor(v);
+    a._img.src = v.thumb;
     a._time.textContent = v.time;
     var name = v.creator || "Internet Archive";
     a._avatar.textContent = name.charAt(0).toUpperCase();
     a._avatar.style.background = avatarColor(name);
     a._title.textContent = v.title;
     a._ch.textContent = name;
-    if (isSaved(v)) {
-      a._meta.innerHTML = '<span class="saved">' + CHECK + "Saved</span>";
-      if (v.year) a._meta.appendChild(document.createTextNode(" • " + v.year));
-    } else {
-      a._meta.textContent = [views(v.downloads), v.year].filter(Boolean).join(" • ");
-    }
+    a._meta.innerHTML = '<span class="saved">' + CHECK + "Saved</span>";
+    if (v.year) a._meta.appendChild(document.createTextNode(" \u2022 " + v.year));
   }
 
   window.addEventListener("scroll", function () { grid.schedule(); }, { passive: true });
@@ -696,10 +624,7 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
 
   // ---------- chips ----------
   CHIPS.forEach(function (c) {
-    if (c.sep) { chipBar.appendChild(el("span", { class: "chip-sep", "aria-hidden": "true" })); return; }
-    var b = el("button", { class: "chip", type: "button", "aria-pressed": "false", title: c.local ? "Saved on this device" : "Online (archive.org)" });
-    if (!c.local) b.innerHTML = GLOBE;
-    b.appendChild(document.createTextNode(c.label));
+    var b = el("button", { class: "chip", type: "button", "aria-pressed": "false", text: c.label });
     b.dataset.key = c.key;
     b.onclick = function () { location.hash = c === CHIPS[0] ? "#/" : "#/c/" + c.key; };
     chipBar.appendChild(b);
@@ -712,31 +637,6 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
   // ---------- watch page ----------
   var lastFeed = null;
   var watchToken = 0;
-
-  function videoParts(files) {
-    var groups = new Map();
-    files.forEach(function (f) {
-      if (!/\.mp4$/i.test(f.name)) return;
-      var key = f.source === "derivative" && f.original ? f.original : f.name;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(f);
-    });
-    var parts = [];
-    groups.forEach(function (list) {
-      // The archive's small derivative MP4 is light on a Chromebook.
-      list.sort(function (a, b) {
-        var da = a.source === "derivative" ? 0 : 1, db = b.source === "derivative" ? 0 : 1;
-        return da - db || (+a.size || 0) - (+b.size || 0);
-      });
-      parts.push(list[0]);
-    });
-    parts.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); });
-    return parts;
-  }
-  function htmlToText(html) {
-    var doc = new DOMParser().parseFromString(String(html).replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>/gi, "\n\n"), "text/html");
-    return (doc.body.textContent || "").replace(/\n{3,}/g, "\n\n").trim();
-  }
 
   function renderUpNext(box, id) {
     var feed = lastFeed || chipFeed(CHIPS[0]);
@@ -784,7 +684,7 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
       info.desc ? el("div", { class: "text", text: info.desc }) : null,
       el("div", { class: "links" }, [
         info.license ? el("a", { href: info.license, target: "_blank", rel: "noopener license", text: licenseName(info.license) }) : null,
-        el("a", { href: "https://archive.org/details/" + encodeURIComponent(id), target: "_blank", rel: "noopener", text: "Source on archive.org" })
+
       ])
     ]);
     function open() { descBox.classList.add("open"); descBox.setAttribute("aria-expanded", "true"); }
@@ -815,55 +715,13 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
     }
   }
 
-  function loadOnline(id, token, main, side, next, player, notice) {
-    fetch("https://archive.org/metadata/" + encodeURIComponent(id))
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (data) {
-        if (token !== watchToken) return;
-        var m = data.metadata;
-        if (!m) throw new Error("missing");
-        var license = String(first(m.licenseurl) || "");
-        if (!/creativecommons\.org|publicdomain/.test(license)) {
-          main.replaceChildren(el("p", { class: "empty", text: "This video has no free license, so LiteTube does not play it." }));
-          return;
-        }
-        var parts = videoParts(data.files || []);
-        if (!parts.length) {
-          main.replaceChildren(el("p", { class: "empty", text: "This item has no MP4 video." }));
-          return;
-        }
-        var base = "https://archive.org/download/" + encodeURIComponent(id) + "/";
-        var known = lastFeed && lastFeed.items.find(function (v) { return v.id === id; });
-        var year = String(first(m.year) || first(m.date) || "").slice(0, 4);
-        renderInfo(main, side, next, player, id, {
-          title: String(first(m.title) || id),
-          creator: String(first(m.creator) || "Internet Archive"),
-          stats: [known ? views(known.downloads) : "", year].filter(Boolean).join("  "),
-          desc: htmlToText(first(m.description) || ""),
-          license: license,
-          notice: notice,
-          parts: parts.map(function (p) {
-            return {
-              src: base + p.name.split("/").map(encodeURIComponent).join("/"),
-              label: p.title || p.name.split("/").pop().replace(/\.mp4$/i, "").replace(/_+/g, " "),
-              seconds: +p.length || 0
-            };
-          })
-        });
-      })
-      .catch(function () {
-        if (token !== watchToken) return;
-        var retry = el("button", { class: "btn", type: "button", text: "Retry" });
-        retry.onclick = function () { showWatch(id); };
-        main.replaceChildren(el("div", { class: "empty" }, [el("p", { text: "This video needs internet (archive.org)." }), retry]));
-      });
-  }
-
   function showWatch(id) {
     grid.unmount();
     setChip(null);
     var token = ++watchToken;
     var local = LOCAL_BY_ID.get(id);
+    // A video that cannot play from a pack does nothing: go back home without a message.
+    if (!local || !isSaved(local)) { location.replace("#/"); return; }
     var player = el("video", { class: "player", controls: "", autoplay: "", preload: "metadata", playsinline: "" });
     var main = el("section", {}, [player, el("h1", { class: "skel", style: "height:28px;width:60%" })]);
     var next = el("div", {});
@@ -872,36 +730,21 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
     window.scrollTo(0, 0);
     renderUpNext(next, id);
 
-    if (!local) {
-      player.poster = thumbFor({ id: id });
-      loadOnline(id, token, main, side, next, player, "");
-      return;
-    }
     player.poster = local.thumb;
-    function fallback() {
-      if (token !== watchToken) return;
-      if (navigator.onLine) {
-        loadOnline(id, token, main, side, next, player, "This video is not in your video packs, so it plays from archive.org.");
-      } else {
-        main.replaceChildren(el("p", { class: "empty", text: "This video is not in your video packs, and there is no internet. Click \u201cAdd video packs\u201d to pick the pack that holds it." }));
-      }
-    }
     var entry = packIndex.get(baseName(local.file));
     var source = entry ? packBlob(entry).then(function (blob) { return (blobUrl = URL.createObjectURL(blob)); })
-      : Promise.resolve(location.protocol === "file:" ? local.file : null);   // unzipped copy next to index.html
+      : Promise.resolve(local.file);   // file:// copy with an unzipped videos folder
     source.then(function (src) {
       if (token !== watchToken) return;
-      if (!src) { fallback(); return; }
-      player.addEventListener("error", function onErr() { player.removeEventListener("error", onErr); fallback(); });
       renderInfo(main, side, next, player, id, {
         title: local.title,
-        creator: local.creator || "Internet Archive",
-        stats: [local.category === "blender" ? "Blender open movie" : "Classic cartoon", local.year, entry ? "Saved on this device" : ""].filter(Boolean).join("  •  "),
+        creator: local.creator || "Unknown",
+        stats: [local.category === "blender" ? "Blender open movie" : "Classic cartoon", local.year].filter(Boolean).join("  \u2022  "),
         desc: "",
         license: local.license,
         parts: [{ src: src, label: local.title, seconds: local.seconds }]
       });
-    }).catch(fallback);
+    }).catch(function () {});
   }
   var blobUrl = null;
 
@@ -948,9 +791,8 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
   });
   window.addEventListener("hashchange", function () { grid.unmount(); route(); });
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-  packsChanged();
-  route();
-  loadPacks(false);
+  // Open the remembered packs first, then show the page (route) with only playable videos.
+  if (CAN_REMEMBER) loadPacks(false); else packsChanged();
   // Installed app + automatic updates when the site is on GitHub Pages.
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register("sw.js").catch(function () {});

@@ -5,17 +5,16 @@ Install it from Chrome once. It updates itself and works offline.
 
 - **Offline library.** About 5 GB of classic cartoons and Blender open movies, shrunk to 480p.
   They play with no internet.
-- **Online extras.** When you have internet, the chips with a globe icon and the search also
-  find free-license videos on the [Internet Archive](https://archive.org).
+- **Local only.** LiteTube shows and plays only the videos in your packs. It never contacts
+  another site, and a security rule in the page blocks all outside requests.
 - **No unzipping.** The site plays the videos straight from the downloaded ZIP packs.
 - **Resume.** Each video starts again where you stopped.
 - **Light.** One HTML file with no framework and no tracking. The grid keeps only the cards
   near the screen in the page and drops the images of cards that scroll away.
   This keeps memory low on a Chromebook, also after thousands of results.
-- **Search.** Your saved videos come first. Then archive.org videos with every word in the
-  title, most viewed first. Then videos with the words in the description.
+- **Search.** Instant search in your saved videos. Titles that match every word come first.
 
-All videos are public domain or Creative Commons. Each watch page shows the license and links to the source.
+All videos are public domain or Creative Commons. Each watch page shows the license.
 
 ## Set it up on a Chromebook
 
@@ -30,7 +29,7 @@ LiteTube plays the videos straight from inside the ZIP files. It remembers the p
 On a later visit, Chrome can ask for one click ("Turn on saved videos"). Choose
 **Allow on every visit** and it does not ask again.
 
-If a pack is missing, its videos play from archive.org when you have internet.
+If a pack is missing, its videos do not show. Add the pack and they appear.
 
 ## Updates
 
@@ -50,7 +49,7 @@ You can also use **Code > Download ZIP**, unzip the packs into a `videos` folder
 
 ## Build the library again (on a PC)
 
-The build needs Python 3.9+ and ffmpeg. No extra packages.
+The build needs Python 3.9+ and ffmpeg. It downloads the source videos from archive.org once, on the PC; the app itself never does. No extra packages.
 
 ```
 python tools/build_library.py select
@@ -65,12 +64,6 @@ python tools/build_library.py packs
 - `packs` puts the videos into ZIP packs of at most 1.9 GB in `dist/` for a GitHub Release.
 
 To change the size limit, edit `BUDGET_BYTES` at the top of `tools/build_library.py`.
-
-## Limits
-
-- The word filter for online results is good, but it is not perfect. Archive.org is an
-  open library, and some uploads have wrong titles.
-- Online videos have the quality that archive.org stores. Some are old and soft.
 
 ## Credits
 

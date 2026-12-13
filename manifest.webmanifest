@@ -1,7 +1,7 @@
 {
   "name": "LiteTube",
   "short_name": "LiteTube",
-  "description": "Free-license cartoons and open movies, offline and online.",
+  "description": "Free-license cartoons and open movies from your own video packs.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
