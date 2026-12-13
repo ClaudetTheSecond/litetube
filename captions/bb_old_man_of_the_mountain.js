@@ -1,0 +1,1 @@
+LT_CAPTIONS("bb_old_man_of_the_mountain",[[284.26,400.11,"You got to kick the gong to catch along with me. I'm going to do the best I can. You got to hey, hey, to catch along with hey. Hey, ho. Okay, just skip it. If you feel like shouting, advertise it just this way."]]);

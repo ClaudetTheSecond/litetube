@@ -1,0 +1,1 @@
+LT_CAPTIONS("ZeppelinVs.PterodactylsTheLostCartoon1942",[[21.9,386.74,"On the edge of the frozen city, survivors ran from the Zeppelin's wreckage, hounded by uranium dive bombers. Wait! We haven't seen a real Zeppelin or Pterodactyl in this whole thing. Come on! Well, then, here you be."]]);

@@ -1,0 +1,1 @@
+LT_CAPTIONS("ACornyConcerto1943BugsBunny",[[56.21,249.14,"lovers, written by Johann Strauss. And as we hear the whiff mixed wains of the haunting whiff wain, listen to the whip-wing whiff-um of the woodwinds as it wolds a-wound and a-wound and it comes out here. And now we will present the beautiful Boo Danube."]]);

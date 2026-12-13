@@ -1,0 +1,1 @@
+LT_CAPTIONS("Teenagers",[[10.38,41.14,"They're gonna clean up your looks, with all the lies in the books, to make a citizen out of you. Cause they sleep with a gun, and keep an eye on you son, so they can watch all the things you do. Because the drugs never work, they're gonna give you a smack, cause they got minutes of keeping you. They got narrations to shred."]]);

@@ -1,0 +1,1 @@
+LT_CAPTIONS("GoopyGeer1932HughHarmanRudolfIsing",[[79.22,122.32,"I studied music, I do not know my notes. I'm just a slave to music, no time to sow my oats. I studied music, I do not know my notes. I play piano and I play by ear."]]);

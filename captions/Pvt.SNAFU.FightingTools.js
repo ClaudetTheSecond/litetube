@@ -1,0 +1,1 @@
+LT_CAPTIONS("Pvt.SNAFU.FightingTools",[[158.51,242.35,"No wonder it got overheated. Now, inter-German army men, lieber Herr, our weapons work fine. Give them great care. They're perfectly safe, I am thinking. It's musty and dusty and mighty damn rusty. Tensions inside are just stinking. Really, they are. Mine's a be-"]]);

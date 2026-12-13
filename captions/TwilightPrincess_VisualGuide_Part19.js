@@ -1,0 +1,1 @@
+LT_CAPTIONS("TwilightPrincess_VisualGuide_Part19",[[1263.86,1280.24,"You do a joke, you do a tattoo, Duff. You do a joke, you do a tattoo, Duff. You do a joke, you do a tattoo, Duff. You do a joke, you do a tattoo, Duff."]]);

@@ -1,0 +1,1 @@
+LT_CAPTIONS("TheFriendlyGhost",[[52.75,198.42,"Kind, story is about one. And if you're the don't-believe-in-ghost kind, just for fun, this story is about one anyway. His name was Casper. Ghost there ever was. On how you feel about it. Can't put out joyously to frighten the folk of the neighborhood. Just rather make friends with them. Decided to leave home environment."]]);

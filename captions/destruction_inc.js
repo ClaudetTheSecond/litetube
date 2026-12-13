@@ -1,0 +1,1 @@
+LT_CAPTIONS("destruction_inc",[[118.9,423.6,"Lois? Me name is Lois. Place me name wrong. It's Louise. Yes, sir. Thank you, sir. It's wired to the switch on the plant floor below. When the new watchman pulls that switch tonight, the whole place will explode in the torpedo. Stand by. Ready? Miss Lane. We're about to blow up the plant."]]);

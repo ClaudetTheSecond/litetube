@@ -1,0 +1,1 @@
+LT_CAPTIONS("LittleDutchMill1934",[[120.82,502.22,"All work and play, and clean. I'm dirty, and I'm mean. Rebits, all is wealth. All's like blood, it's life itself. The secret when I burn your tongues out, even you won't tell."]]);

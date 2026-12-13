@@ -1,0 +1,1 @@
+LT_CAPTIONS("piano_tooners",[[11.44,39.02,"Thinking of you, Margie. Of the world, I love you. Don't forget your promise to me. I have everything and everything for Margie. You've been my inspiration. Days are never blue. After all is said and done, there is really only one. Oh, Margie, Margie, it's you."]]);

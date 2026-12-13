@@ -1,0 +1,1 @@
+LT_CAPTIONS("Popeye_forPresident",[[2.9,82.99,"When you goes to the polls today, free ice cream. Get your free cigars. Just remember your old pal Bluto at the polls today, fellas. An extra cigar for each and every vote you give me. Yes, sir. And furthermore, promises two cans of spinach every pot. Blue Crosser, do my voters, will you?"]]);

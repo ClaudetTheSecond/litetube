@@ -1,0 +1,1 @@
+LT_CAPTIONS("H264-NQ-Secret-TheGreatWall-459",[[406.03,423.31,"If my memory serves me, the gate has realigned itself. And if it does not receive two turns in the next few moments... If I was you, I'd grab your Cro-Magnon cowboy over there and run as fast as your little legs can carry you. Au revoir, mon cher."]]);

@@ -1,0 +1,1 @@
+LT_CAPTIONS("TheLittleBirdOfDisaster",[[5.3,35.82,"This is a story about the little bird of disaster. Everyone in the kingdom is terrified of this little bird. Because this little bird can be predicted. If you fly overhead and give people a prediction, the prediction is always a prediction of disaster. The bird might say..."]]);

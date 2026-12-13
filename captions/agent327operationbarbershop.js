@@ -1,0 +1,1 @@
+LT_CAPTIONS("agent327operationbarbershop",[[12.69,182.48,"This is 327. I'm going in. You're lucky. I was just admiring the art. Haircut? Please. Such a lovely place you've got here. Is it usually this empty? Just a trim, please. Porous agent, Kratos. Found our next recruit. Doctor, carry on with the procedure. We have to make room for..."],[182.48,185.78,"Agent 327."]]);

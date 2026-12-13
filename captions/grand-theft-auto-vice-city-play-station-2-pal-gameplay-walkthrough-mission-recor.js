@@ -1,0 +1,1 @@
+LT_CAPTIONS("grand-theft-auto-vice-city-play-station-2-pal-gameplay-walkthrough-mission-recor",[[114.42,215.06,"ready teeth army now you'll be a good shot today my boat see no good full of holes okay"],[225.55,227.02,"Freeze! Like..."]]);

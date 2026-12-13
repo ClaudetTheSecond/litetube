@@ -2,8 +2,8 @@
 // - Page and video list: network first, so a new version arrives on the next visit.
 // - Thumbnails and icons: cache first, they never change.
 // - Videos are Blob slices of your packs and never pass through here.
-var CACHE = "litetube-v3";
-var CORE = ["./", "./index.html", "./library.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
+var CACHE = "litetube-v4";
+var CORE = ["./", "./index.html", "./library.js", "./captions/list.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(CORE); }).then(function () { return self.skipWaiting(); }));
@@ -33,7 +33,7 @@ self.addEventListener("fetch", function (e) {
   var req = e.request, url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin || req.headers.has("range")) return;
 
-  var fresh = req.mode === "navigate" || /\/(index\.html|library\.js|manifest\.webmanifest)?$/.test(url.pathname);
+  var fresh = req.mode === "navigate" || /\/(index\.html|library\.js|list\.js|manifest\.webmanifest)?$/.test(url.pathname);
   if (fresh) {
     e.respondWith(fetch(req).then(function (res) {
       if (res.ok) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(req.mode === "navigate" ? "./index.html" : req, copy); }); }

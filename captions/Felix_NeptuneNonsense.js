@@ -1,0 +1,1 @@
+LT_CAPTIONS("Felix_NeptuneNonsense",[[173.62,405.3,"Come this way. Saw some go this way and that way. If you would not like to be somebody, how would you like to be mine? Then what were you going to do with him? I wanted to give him a nice home with my pet golf ball. But I got a home. A good idea. Come along with me. Goodbye."]]);

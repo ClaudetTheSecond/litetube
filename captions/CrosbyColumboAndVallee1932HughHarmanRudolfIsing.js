@@ -1,0 +1,1 @@
+LT_CAPTIONS("CrosbyColumboAndVallee1932HughHarmanRudolfIsing",[[49.39,246.54,"Now I know what has become of Sally. And every time you kiss your girl, who is she thinking of? Crosby. Columbo. To everybody. That you someday can glorify."]]);
