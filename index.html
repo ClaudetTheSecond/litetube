@@ -226,6 +226,21 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
   var packIndex = new Map();   // "Sintel.mp4" -> { file, lho, size }
   var packs = { stored: 0, ready: 0, needPermission: [], missing: [], sessionOnly: false };
   var CAN_REMEMBER = "showOpenFilePicker" in window && "indexedDB" in window;
+  var packErrors = [];   // ZIPs that were picked but could not be read: "name: reason"
+  function packError(name, err) {
+    var why = /not a ZIP/.test(err && err.message) ? "the download is not complete or the file is broken. Download it again."
+      : /no videos/.test(err && err.message) ? "it has no LiteTube videos in it."
+      : "Chrome could not read it (" + ((err && err.message) || "unknown error") + ").";
+    packErrors = packErrors.filter(function (e) { return e.indexOf(name + ":") !== 0; });
+    packErrors.push(name + ": " + why);
+  }
+  function indexChecked(file) {
+    return indexZip(file).then(function (found) {
+      if (!found) throw new Error("no videos");
+      packErrors = packErrors.filter(function (e) { return e.indexOf(file.name + ":") !== 0; });
+      return found;
+    });
+  }
 
   function u16(dv, o) { return dv.getUint16(o, true); }
   function u32(dv, o) { return dv.getUint32(o, true); }
@@ -321,8 +336,9 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
             return perm === "granted" || !interactive ? perm : h.requestPermission({ mode: "read" });
           }).then(function (perm) {
             if (perm !== "granted") { state.needPermission.push(h); return; }
-            return h.getFile().then(indexZip).then(function () { state.ready++; })
-              .catch(function () { state.missing.push(h.name); });
+            return h.getFile().then(function (f) {
+              return indexChecked(f).then(function () { state.ready++; }, function (err) { packError(h.name, err); });
+            }, function () { state.missing.push(h.name); });
           });
         });
       }, Promise.resolve()).then(function () { packs = state; });
@@ -337,16 +353,16 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
     }).then(function (handles) {
       return Promise.all(handles.map(function (h) {
         // Keep only ZIPs that really hold MP4 videos.
-        return h.getFile().then(indexZip).then(function (found) {
-          if (found) return dbPut(h.name, h);
-        }).catch(function () {});
+        return h.getFile().then(indexChecked).then(function () {
+          return dbPut(h.name, h);
+        }).catch(function (err) { packError(h.name, err); });
       }));
     }).then(function () { return loadPacks(true); })
       .catch(function () {});   // the user closed the picker
   }
   document.getElementById("pack-input").addEventListener("change", function (e) {
     // Fallback for browsers without the file picker API: works until the tab closes.
-    Promise.all([].map.call(e.target.files, function (f) { return indexZip(f).catch(function () { return 0; }); }))
+    Promise.all([].map.call(e.target.files, function (f) { return indexChecked(f).catch(function (err) { packError(f.name, err); return 0; }); }))
       .then(function () {
         packs = { stored: e.target.files.length, ready: e.target.files.length, needPermission: [], missing: [], sessionOnly: true };
         packsChanged();
@@ -390,6 +406,7 @@ main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
     var home = !/^#\/?(watch|search)/.test(location.hash);
     var msg = null, saved = savedCount(), unknown = unknownCount(), link = RELEASE_URL, linkText = "Download packs";
     if (!LOCAL.length || !home || folderOK) msg = null;
+    else if (packErrors.length) msg = "These packs could not be opened. " + packErrors.join(" ");
     else if (unknown) {
       msg = "Your packs have " + unknown + " videos that this copy of LiteTube does not know. This copy is old. " +
         "Download the newest LiteTube ZIP (Code, then Download ZIP) and open the index.html inside it.";
