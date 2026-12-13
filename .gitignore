@@ -1,0 +1,6 @@
+videos/
+dist/
+tools/build_state.json
+*.part
+.impeccable/
+build.log

@@ -1,60 +1,72 @@
 # LiteTube
 
-A light, YouTube-style video site for a Chromebook. It plays free-license
-videos (public domain and Creative Commons) from the
-[Internet Archive](https://archive.org). It uses no YouTube links.
+A light, YouTube-style video site for a Chromebook. It needs no install and no server.
+Open `index.html` and it works.
 
-- Plain HTML, CSS and JavaScript. No framework, no build step, no tracking.
-- The page is about 15 KB. Thumbnails load only when they come on screen.
-- The helper picks the smallest MP4 of each video, so playback stays light.
+- **Offline library.** About 5 GB of classic cartoons and Blender open movies, shrunk to 480p.
+  They play with no internet.
+- **Online extras.** When you have internet, the chips with a globe icon and the search also
+  find free-license videos on the [Internet Archive](https://archive.org).
+- **Light.** One HTML file with no framework and no tracking. The grid keeps only the cards
+  near the screen in the page and drops the images of cards that scroll away.
+  This keeps memory low on a Chromebook, also after thousands of results.
+- **Search.** Your saved videos come first. Then archive.org videos with every word in the
+  title, most viewed first. Then videos with the words in the description.
 
-## Files
+All videos are public domain or Creative Commons. Each watch page shows the license and links to the source.
 
-| File | What it does |
-| --- | --- |
-| `index.html` | The page frame: header, search box, main area. |
-| `style.css` | The dark theme and the layout. |
-| `app.js` | The home grid, the search and the watch page. |
-| `videos.json` | The list of videos. |
-| `tools/add_video.py` | Adds a video from archive.org to `videos.json`. |
+## Set it up on a Chromebook
 
-## Put the site online with GitHub Pages
+1. On this repo's page, click **Code > Download ZIP**.
+2. Open **Files**, open **Downloads**, and double-click the ZIP. Copy the `litetube-main` folder into **My files**.
+3. Open the **Releases** page of this repo. Download `litetube-videos-1.zip`, `litetube-videos-2.zip` and the other packs.
+4. Open each pack and copy its `videos` folder into `litetube-main`. When Files asks, merge the folders.
+5. Double-click `litetube-main/index.html`. Chrome opens LiteTube.
 
-1. Make a new repository on GitHub and push these files to it.
-2. On GitHub, open **Settings > Pages**.
-3. Set **Source** to **Deploy from a branch**, then select `main` and `/ (root)`.
-4. Wait about one minute. Then open `https://<your-name>.github.io/<repo-name>/`.
-
-## Add a video
-
-1. Find a video on archive.org that has a public-domain or Creative Commons license.
-2. Copy the id from its link. In `https://archive.org/details/ElephantsDream`, the id is `ElephantsDream`.
-3. Run the helper (Python 3, no extra packages):
-
-   ```
-   python tools/add_video.py ElephantsDream
-   ```
-
-4. Commit and push `videos.json`.
-
-The helper refuses an item that has no free license. It skips an id that is
-already in the list. Check the `creator` field after you add a video:
-a CC BY license requires credit to the creator, and some items have no creator in
-their metadata. Type the name into `videos.json` if it is empty.
-
-## Test on your computer
-
-The page reads `videos.json` with `fetch`, so it does not work when you
-open `index.html` as a file. Start a small local server in this folder:
+The folder must look like this:
 
 ```
-python -m http.server 8000
+litetube-main/
+  index.html
+  library.js
+  thumbs/   (one picture per video)
+  videos/   (the MP4 files from the packs)
 ```
 
-Then open <http://localhost:8000>.
+If you skip a pack, LiteTube still lists its videos. With internet, it plays them from archive.org.
+
+Tip: bookmark the page in Chrome (Ctrl+D), so you can open it again with one click.
+
+## Keys
+
+- `/` puts the cursor in the search box.
+- On the watch page, the normal video keys work: Space, F for full screen, the arrow keys.
+
+## Build the library again (on a PC)
+
+The build needs Python 3.9+ and ffmpeg. No extra packages.
+
+```
+python tools/build_library.py select
+python tools/build_library.py build
+python tools/build_library.py packs
+```
+
+- `select` picks the videos and writes `tools/selection.json`. It keeps only free-license
+  items, and it removes adult titles, wartime propaganda and racist cartoons with a word list.
+- `build` downloads each video, shrinks it to 480p H.264, makes a thumbnail and writes
+  `library.js`. It stops at about 5 GB. You can stop and start it again: it keeps finished videos.
+- `packs` puts the videos into ZIP packs of at most 1.9 GB in `dist/` for a GitHub Release.
+
+To change the size limit, edit `BUDGET_BYTES` at the top of `tools/build_library.py`.
+
+## Limits
+
+- The word filter for online results is good, but it is not perfect. Archive.org is an
+  open library, and some uploads have wrong titles.
+- Online videos have the quality that archive.org stores. Some are old and soft.
 
 ## Credits
 
-The sample videos and their licenses are on each watch page. Examples:
-*Big Buck Bunny*, *Sintel* (Blender Foundation, CC BY 3.0) and
-*Elephants Dream* (Orange Open Movie Project, CC BY 3.0).
+Blender open movies © Blender Foundation, CC BY. Classic cartoons are public domain.
+The full list with licenses is in `library.js`.

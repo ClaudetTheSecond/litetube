@@ -1,22 +1,750 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LiteTube</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>LiteTube</title>
+<link rel="preconnect" href="https://archive.org">
+<style>
+:root {
+  --bg: #0f0f0f;
+  --raised: #272727;
+  --hover: #3f3f3f;
+  --text: #f1f1f1;
+  --muted: #aaa;
+  --line: #303030;
+  --red: #ff0033;
+  --focus: #3ea6ff;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 14px/1.4 Roboto, Arial, system-ui, sans-serif; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Header */
+.top {
+  position: sticky; top: 0; z-index: 10;
+  height: 56px; padding: 0 16px;
+  display: flex; align-items: center; gap: 16px;
+  background: var(--bg);
+}
+.logo { display: flex; align-items: center; gap: 4px; font-size: 19px; font-weight: 700; letter-spacing: -0.5px; flex: none; }
+.logo svg { width: 30px; height: 21px; }
+.search { flex: 1; max-width: 640px; margin: 0 auto; display: flex; }
+.search input {
+  flex: 1; min-width: 0; height: 40px; padding: 0 16px;
+  border: 1px solid var(--line); border-right: 0; border-radius: 20px 0 0 20px;
+  background: #121212; color: var(--text); font: inherit; font-size: 16px;
+}
+.search input:focus { outline: none; border-color: #1c62b9; }
+.search button {
+  width: 64px; height: 40px; border: 1px solid var(--line); border-radius: 0 20px 20px 0;
+  background: #222; cursor: pointer; display: grid; place-items: center;
+}
+.search button:hover { background: var(--hover); }
+.search svg { width: 22px; height: 22px; fill: var(--text); }
+.top-spacer { width: 120px; flex: none; }
+
+/* Category chips */
+.chips {
+  position: sticky; top: 56px; z-index: 9;
+  display: flex; gap: 12px; padding: 12px 24px; overflow-x: auto;
+  background: var(--bg); scrollbar-width: none;
+}
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: 8px;
+  background: var(--raised); font-weight: 500; cursor: pointer; white-space: nowrap;
+}
+.chip:hover { background: var(--hover); }
+.chip[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+
+main { padding: 12px 24px 40px; max-width: 2300px; margin: 0 auto; }
+
+/* Virtual feed: only the cards near the screen are in the page. */
+.feed { position: relative; contain: layout style; }
+.card { position: absolute; top: 0; left: 0; display: block; will-change: transform; }
+.thumb {
+  position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden;
+  background: var(--raised);
+}
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb img:not([src]) { visibility: hidden; }
+.time {
+  position: absolute; right: 8px; bottom: 8px; padding: 1px 4px; border-radius: 4px;
+  background: rgba(0, 0, 0, 0.8); font-size: 12px; font-weight: 500;
+}
+.time:empty { display: none; }
+.info { display: flex; gap: 12px; padding-top: 12px; }
+.avatar {
+  flex: none; width: 36px; height: 36px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 15px; font-weight: 500; color: #fff;
+}
+.title {
+  margin: 0 0 4px; font-size: 16px; font-weight: 500; line-height: 22px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.sub { margin: 0; color: var(--muted); font-size: 14px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card:hover .title { color: #fff; }
+
+/* Search results: list layout */
+.feed.list .card { display: flex; gap: 16px; }
+.feed.list .thumb { width: var(--tw); flex: none; }
+.feed.list .info { padding-top: 0; min-width: 0; flex: 1; }
+.feed.list .avatar { display: none; }
+.feed.list .title { font-size: 18px; line-height: 26px; }
+
+.status { position: absolute; left: 0; right: 0; text-align: center; color: var(--muted); padding: 16px; }
+.spinner {
+  width: 32px; height: 32px; margin: 0 auto; border-radius: 50%;
+  border: 3px solid var(--raised); border-top-color: var(--text);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.btn {
+  height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: var(--raised);
+  font-weight: 500; cursor: pointer;
+}
+.btn:hover { background: var(--hover); }
+.empty { color: var(--muted); text-align: center; padding: 64px 0; font-size: 16px; }
+
+/* Watch page */
+.watch { display: grid; grid-template-columns: minmax(0, 1fr) 402px; gap: 24px; max-width: 1754px; margin: 0 auto; }
+.player { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 12px; display: block; }
+.watch h1 { font-size: 20px; line-height: 28px; font-weight: 700; margin: 12px 0 8px; overflow-wrap: anywhere; }
+.channel { display: flex; align-items: center; gap: 12px; }
+.channel b { font-size: 16px; font-weight: 500; display: block; }
+.channel small { color: var(--muted); font-size: 12px; }
+.desc { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--raised); cursor: pointer; }
+.desc:hover { background: var(--hover); }
+.desc .stats { font-weight: 500; margin: 0 0 4px; }
+.desc .text { white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.desc.open { cursor: auto; }
+.desc.open .text { display: block; }
+.desc .links { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.desc .links a { color: var(--focus); }
+.parts { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 16px; max-height: 420px; overflow-y: auto; }
+.parts h2 { font-size: 16px; margin: 0; padding: 12px 16px; position: sticky; top: 0; background: #212121; }
+.part { display: flex; gap: 8px; width: 100%; padding: 8px 16px; border: 0; background: none; text-align: left; cursor: pointer; }
+.part:hover { background: var(--raised); }
+.part[aria-current="true"] { background: #3a2a2a; }
+.part span { color: var(--muted); flex: none; width: 24px; }
+.next .card { position: static; display: flex; gap: 8px; margin-bottom: 8px; }
+.next .thumb { width: 168px; flex: none; border-radius: 8px; }
+.next .info { padding: 0; min-width: 0; }
+.next .avatar { display: none; }
+.next .title { font-size: 14px; line-height: 20px; }
+.next .sub { font-size: 12px; line-height: 18px; }
+.skel { background: var(--raised); border-radius: 8px; }
+
+.saved { display: inline-flex; align-items: center; gap: 3px; vertical-align: -2px; }
+.saved svg { width: 14px; height: 14px; fill: var(--muted); }
+.chip .globe { width: 14px; height: 14px; fill: currentColor; vertical-align: -2px; margin-right: 4px; }
+.chip-sep { flex: none; width: 1px; background: var(--line); margin: 4px 0; }
+.notice { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: #263850; color: #cfe3ff; }
+
+@media (max-width: 1000px) {
+  .watch { grid-template-columns: 1fr; }
+  .top-spacer { display: none; }
+}
+@media (max-width: 600px) {
+  main { padding: 8px 12px 32px; }
+  .chips { padding: 8px 12px; }
+  .logo span { display: none; }
+}
+</style>
 </head>
 <body>
-  <header class="top">
-    <a class="logo" href="#/">&#9654; LiteTube</a>
-    <form class="search" role="search" id="search-form">
-      <input id="search" type="search" placeholder="Search videos" aria-label="Search videos" autocomplete="off">
-    </form>
-  </header>
-  <main id="app" aria-live="polite"></main>
-  <footer class="foot">
-    Free-license videos from the <a href="https://archive.org" rel="noopener">Internet Archive</a>.
-  </footer>
-  <script src="app.js"></script>
+<header class="top">
+  <a class="logo" href="#/" aria-label="LiteTube home">
+    <svg viewBox="0 0 30 21" aria-hidden="true"><rect width="30" height="21" rx="6" fill="#ff0033"/><path d="M12 6l8 4.5-8 4.5z" fill="#fff"/></svg>
+    <span>LiteTube</span>
+  </a>
+  <form class="search" role="search" id="search-form">
+    <input id="q" type="search" placeholder="Search" aria-label="Search" autocomplete="off" enterkeyhint="search">
+    <button type="submit" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.87 20.17l-5.59-5.59A7.46 7.46 0 0016.5 9.5 7.5 7.5 0 109 17c1.85 0 3.54-.67 4.85-1.78l5.59 5.59.71-.71-.28.07zM3 9.5a6.5 6.5 0 1113 0 6.5 6.5 0 01-13 0z"/></svg></button>
+  </form>
+  <div class="top-spacer"></div>
+</header>
+<nav class="chips" id="chips" aria-label="Categories"></nav>
+<main id="app" aria-live="polite"></main>
+
+<script src="library.js"></script>
+<script>
+// LiteTube: one file. Local videos first (videos/ + thumbs/ + library.js next to this file),
+// plus free-license archive.org videos when there is internet.
+// Routes: #/  #/c/<chip>  #/search?q=<words>  #/watch/<archive id>
+(function () {
+  "use strict";
+
+  // ---------- local library ----------
+  var LOCAL = (window.LIBRARY || []).map(function (v) {
+    return {
+      id: v.id, title: v.title, creator: v.creator || "", year: v.year || "",
+      category: v.category, license: v.license, seconds: v.seconds,
+      time: v.seconds ? clock(v.seconds) : "", file: v.file, thumb: v.thumb, local: true,
+      hay: (v.title + " " + (v.creator || "") + " " + (v.year || "") + " " + (v.category === "blender" ? "blender open movie animation" : "cartoon classic")).toLowerCase()
+    };
+  });
+  var LOCAL_BY_ID = new Map(LOCAL.map(function (v) { return [v.id, v]; }));
+
+  // Mix the library in a fixed order, so the home page looks varied but stays stable.
+  function mixed(list) {
+    var a = list.slice(), seed = 7;
+    for (var i = a.length - 1; i > 0; i--) {
+      seed = (seed * 9301 + 49297) % 233280;
+      var j = Math.floor(seed / 233280 * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    // Blender movies go first: they are the newest and best looking.
+    return a.filter(function (v) { return v.category === "blender"; }).concat(a.filter(function (v) { return v.category !== "blender"; }));
+  }
+
+  // ---------- archive.org queries ----------
+  var API = "https://archive.org/advancedsearch.php";
+  var PAGE_ROWS = 60;
+  var BAD_WORDS = "sex sexy sexo nude nudity naked stag erotic erotica fetish porn porno adult exploitation burlesque striptease spanking xxx hentai nsfw";
+  var BAD = "(" + BAD_WORDS.split(" ").join(" OR ") + ")";
+  var BAD_RE = new RegExp("\\b(" + BAD_WORDS.split(" ").join("|") + ")\\b|18\\+|\\+18", "i");
+  var BASE = "mediatype:movies AND licenseurl:(*creativecommons.org* OR *publicdomain*)" +
+    ' AND format:(h.264 OR "512Kb MPEG4" OR MPEG4) -subject:' + BAD + " -title:" + BAD;
+
+  var CHIPS = [
+    { key: "all", label: "All", local: function () { return mixed(LOCAL); } },
+    { key: "cartoons", label: "Cartoons", local: function () { return LOCAL.filter(function (v) { return v.category === "cartoons"; }); } },
+    { key: "blender", label: "Open movies", local: function () { return LOCAL.filter(function (v) { return v.category === "blender"; }); } },
+    { sep: true },
+    { key: "movies", label: "Movies", q: "collection:feature_films" },
+    { key: "morecartoons", label: "More cartoons", q: "collection:(animationandcartoons OR classic_cartoons)" },
+    { key: "tv", label: "Classic TV", q: "collection:classic_tv" },
+    { key: "scifi", label: "Sci-Fi & Horror", q: "collection:SciFi_Horror" },
+    { key: "silent", label: "Silent films", q: "collection:silent_films" },
+    { key: "edu", label: "Educational", q: "collection:prelinger" }
+  ];
+  if (!LOCAL.length) CHIPS = CHIPS.slice(4);   // no library.js yet: online only
+
+  var app = document.getElementById("app");
+  var chipBar = document.getElementById("chips");
+  var searchBox = document.getElementById("q");
+  var GLOBE = '<svg class="globe" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm6.9 6h-2.95a15.6 15.6 0 00-1.38-3.56A8.03 8.03 0 0118.9 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14a7.9 7.9 0 010-4h3.38a16.5 16.5 0 000 4H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.99 7.99 0 015.08 16zm2.95-8H5.08a7.99 7.99 0 014.33-3.56A15.6 15.6 0 008.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66a14.7 14.7 0 010-4h4.68a14.7 14.7 0 010 4zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 01-4.33 3.56zM16.36 14a16.5 16.5 0 000-4h3.38a7.9 7.9 0 010 4h-3.38z"/></svg>';
+  var CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm-1.5 14.5l-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4-7 7z"/></svg>';
+
+  // ---------- small helpers ----------
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      if (k === "text") n.textContent = attrs[k];
+      else if (attrs[k] != null) n.setAttribute(k, attrs[k]);
+    }
+    if (kids) kids.forEach(function (c) { if (c) n.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return n;
+  }
+  function first(v) { return Array.isArray(v) ? v[0] : v; }
+  var compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+  function views(n) { return n ? compact.format(n) + " views" : ""; }
+  function thumbFor(v) { return v.local ? v.thumb : "https://archive.org/services/img/" + encodeURIComponent(v.id); }
+  function avatarColor(name) {
+    var h = 0;
+    for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
+    return "hsl(" + (Math.abs(h) % 360) + " 45% 38%)";
+  }
+  function clock(sec) {
+    sec = Math.round(sec);
+    var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = String(sec % 60).padStart(2, "0");
+    return h ? h + ":" + String(m).padStart(2, "0") + ":" + s : m + ":" + s;
+  }
+  // archive "runtime" is free text: "11:03", "01:14:43", "108 min".
+  function runtime(r) {
+    r = String(first(r) || "").trim();
+    var m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(r);
+    if (m) return clock(m[3] ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) : (+m[1]) * 60 + (+m[2]));
+    m = /^(\d+)\s*min/i.exec(r);
+    return m ? clock(+m[1] * 60) : "";
+  }
+  function words(q) {
+    return q.toLowerCase().split(/[^\p{L}\p{N}']+/u).map(function (w) { return w.replace(/'/g, ""); }).filter(Boolean).slice(0, 12);
+  }
+  function normalize(d) {
+    return {
+      id: d.identifier,
+      title: String(first(d.title) || d.identifier),
+      creator: String(first(d.creator) || "").trim(),
+      year: String(first(d.year) || "").slice(0, 4),
+      downloads: +d.downloads || 0,
+      time: runtime(d.runtime)
+    };
+  }
+  function licenseName(url) {
+    if (/publicdomain/.test(url)) return "Public domain";
+    var m = /licenses\/([a-z-]+)\/([\d.]+)/.exec(url);
+    return m ? "CC " + m[1].toUpperCase() + " " + m[2] : "Free license";
+  }
+
+  // Local search: every word must appear; title matches rank first, then whole-word matches.
+  function searchLocal(q) {
+    var w = words(q);
+    if (!w.length) return [];
+    return LOCAL.map(function (v) {
+      var t = v.title.toLowerCase(), score = 0;
+      for (var i = 0; i < w.length; i++) {
+        if (v.hay.indexOf(w[i]) === -1) return null;
+        if (t.indexOf(w[i]) !== -1) score += 4;
+        if (new RegExp("\\b" + w[i].replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b").test(t)) score += 2;
+      }
+      if (t.indexOf(w.join(" ")) !== -1) score += 10;   // the exact phrase
+      return { v: v, score: score };
+    }).filter(Boolean).sort(function (a, b) { return b.score - a.score || a.v.title.localeCompare(b.v.title); })
+      .map(function (x) { return x.v; });
+  }
+
+  // ---------- feeds: stages of local and online results ----------
+  var feeds = new Map();
+
+  function feedFor(key, stages) {
+    var f = feeds.get(key);
+    if (f) { feeds.delete(key); feeds.set(key, f); return f; }
+    f = { key: key, stages: stages, stage: 0, page: 1, items: [], seen: new Set(), done: false, loading: false, error: false, scrollY: 0 };
+    feeds.set(key, f);
+    if (feeds.size > 8) feeds.delete(feeds.keys().next().value);
+    return f;
+  }
+  function chipFeed(chip) {
+    return feedFor("c:" + chip.key, [chip.local ? { local: chip.local } : { q: BASE + " AND " + chip.q, sort: "downloads desc" }]);
+  }
+  function searchFeed(q) {
+    var w = words(q);
+    var all = w.map(function (x) { return '"' + x + '"'; }).join(" AND ");
+    // 1: your local videos. 2: archive.org, every word in the title, most viewed first.
+    // 3: archive.org, every word somewhere else.
+    return feedFor("s:" + w.join(" "), [
+      { local: function () { return searchLocal(q); } },
+      { q: BASE + " AND title:(" + all + ")", sort: "downloads desc" },
+      { q: BASE + " AND (" + all + ") AND NOT title:(" + all + ")", sort: "downloads desc" }
+    ]);
+  }
+  function addItems(feed, list) {
+    list.forEach(function (v) {
+      if (feed.seen.has(v.id)) return;
+      feed.seen.add(v.id);
+      if (!v.local && BAD_RE.test(v.title)) return;
+      feed.items.push(LOCAL_BY_ID.get(v.id) || v);
+    });
+  }
+  function nextStage(feed) {
+    feed.stage++; feed.page = 1;
+    if (feed.stage >= feed.stages.length) feed.done = true;
+  }
+  function changed(feed) {
+    if (grid.feed === feed) grid.update();
+    if (feed.onChange) feed.onChange();
+  }
+
+  function loadMore(feed) {
+    if (feed.loading || feed.done || feed.error) return;
+    var st = feed.stages[feed.stage];
+    if (st.local) {
+      addItems(feed, st.local());
+      nextStage(feed);
+      changed(feed);
+      return;
+    }
+    feed.loading = true;
+    var params = new URLSearchParams();
+    params.set("q", st.q);
+    ["identifier", "title", "creator", "year", "downloads", "runtime"].forEach(function (f) { params.append("fl[]", f); });
+    params.append("sort[]", st.sort);
+    params.set("rows", PAGE_ROWS);
+    params.set("page", feed.page);
+    params.set("output", "json");
+    fetch(API + "?" + params)
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (data) {
+        var docs = data.response.docs;
+        addItems(feed, docs.map(normalize));
+        if (docs.length < PAGE_ROWS) nextStage(feed); else feed.page++;
+      })
+      .catch(function () { feed.error = true; })
+      .then(function () { feed.loading = false; changed(feed); });
+  }
+
+  // ---------- virtual grid ----------
+  // Only the rows on screen (plus 2 above and below) are in the page.
+  // Cards that leave go back to a small pool, and their image is dropped from memory.
+  var OVERSCAN_ROWS = 2;
+  var grid = {
+    feed: null, box: null, status: null, mode: "grid",
+    cols: 1, cardW: 0, rowH: 0, top: 0, gapX: 16,
+    live: new Map(), pool: [], frame: 0,
+
+    mount: function (feed, mode) {
+      this.unmount();
+      this.feed = feed; this.mode = mode;
+      this.box = el("div", { class: "feed" + (mode === "list" ? " list" : "") });
+      this.status = el("div", { class: "status" });
+      this.box.appendChild(this.status);
+      app.replaceChildren(this.box);
+      this.measure();
+      if (!feed.items.length) loadMore(feed);
+      this.update();
+      window.scrollTo(0, feed.scrollY);
+      this.update();
+    },
+    unmount: function () {
+      if (this.feed) this.feed.scrollY = window.scrollY;
+      this.live.forEach(function (n) { this.release(n); }, this);
+      this.live.clear();
+      this.feed = null; this.box = null;
+    },
+    measure: function () {
+      var w = this.box.clientWidth;
+      if (this.mode === "list") {
+        this.cols = 1; this.cardW = w;
+        var tw = Math.min(360, Math.max(160, w * 0.4));
+        this.box.style.setProperty("--tw", tw + "px");
+        this.rowH = Math.round(tw * 9 / 16) + 16;
+      } else {
+        this.cols = Math.max(1, Math.min(6, Math.floor((w + this.gapX) / (300 + this.gapX))));
+        this.cardW = (w - this.gapX * (this.cols - 1)) / this.cols;
+        this.rowH = Math.round(this.cardW * 9 / 16 + 12 + 70 + 32);   // thumb + info + gap
+      }
+      this.top = this.box.getBoundingClientRect().top + window.scrollY;
+      this.live.forEach(function (n, i) { this.place(n, i); }, this);
+    },
+    schedule: function () {
+      if (!this.feed || this.frame) return;
+      var self = this;
+      this.frame = requestAnimationFrame(function () { self.frame = 0; self.update(); });
+    },
+    update: function () {
+      var feed = this.feed;
+      if (!feed) return;
+      var n = feed.items.length, cols = this.cols;
+      var rows = Math.ceil(n / cols);
+      this.box.style.height = rows * this.rowH + (feed.done && n ? 40 : 140) + "px";
+
+      var y = window.scrollY - this.top;
+      var firstRow = Math.max(0, Math.floor(y / this.rowH) - OVERSCAN_ROWS);
+      var lastRow = Math.floor((y + window.innerHeight) / this.rowH) + OVERSCAN_ROWS;
+      var from = firstRow * cols, to = Math.min(n, (lastRow + 1) * cols);
+
+      this.live.forEach(function (node, i) {
+        if (i < from || i >= to) { this.release(node); this.live.delete(i); }
+      }, this);
+      for (var i = from; i < to; i++) {
+        if (this.live.has(i)) continue;
+        var node = this.pool.pop() || makeCard();
+        fillCard(node, feed.items[i]);
+        this.place(node, i);
+        this.box.appendChild(node);
+        this.live.set(i, node);
+      }
+
+      this.status.style.top = rows * this.rowH + "px";
+      if (feed.error) {
+        var retry = el("button", { class: "btn", type: "button", text: "Retry" });
+        retry.onclick = function () { feed.error = false; loadMore(feed); grid.update(); };
+        this.status.replaceChildren(el("p", { text: n ? "More results need internet (archive.org)." : "This needs internet (archive.org). Your saved videos are under All." }), retry);
+      } else if (!feed.done) {
+        if (!this.status.querySelector(".spinner")) this.status.replaceChildren(el("div", { class: "spinner", role: "status", "aria-label": "Loading" }));
+      } else {
+        this.status.replaceChildren(n ? "" : el("p", { class: "empty", text: "No videos found. Try other words." }));
+      }
+
+      // Ask for the next page before the user reaches the end.
+      if (!feed.done && !feed.loading && !feed.error && to >= n - cols * 3) loadMore(feed);
+    },
+    place: function (node, i) {
+      var col = i % this.cols, row = Math.floor(i / this.cols);
+      node.style.width = this.cardW + "px";
+      node.style.transform = "translate(" + Math.round(col * (this.cardW + this.gapX)) + "px," + row * this.rowH + "px)";
+    },
+    release: function (node) {
+      node.remove();
+      node._img.removeAttribute("src");   // unload the image
+      node._id = null;
+      if (this.pool.length < 48) this.pool.push(node);
+    }
+  };
+
+  function makeCard() {
+    var img = el("img", { alt: "", decoding: "async" });
+    var time = el("span", { class: "time" });
+    var avatar = el("span", { class: "avatar", "aria-hidden": "true" });
+    var title = el("h3", { class: "title" });
+    var ch = el("p", { class: "sub" });
+    var meta = el("p", { class: "sub" });
+    var a = el("a", { class: "card" }, [
+      el("div", { class: "thumb" }, [img, time]),
+      el("div", { class: "info" }, [avatar, el("div", { style: "min-width:0" }, [title, ch, meta])])
+    ]);
+    a._img = img; a._time = time; a._avatar = avatar; a._title = title; a._ch = ch; a._meta = meta;
+    img.onerror = function () { img.removeAttribute("src"); };
+    return a;
+  }
+  function fillCard(a, v) {
+    if (a._id === v.id) return;
+    a._id = v.id;
+    a.href = "#/watch/" + encodeURIComponent(v.id);
+    a.title = v.title;
+    a._img.src = thumbFor(v);
+    a._time.textContent = v.time;
+    var name = v.creator || "Internet Archive";
+    a._avatar.textContent = name.charAt(0).toUpperCase();
+    a._avatar.style.background = avatarColor(name);
+    a._title.textContent = v.title;
+    a._ch.textContent = name;
+    if (v.local) {
+      a._meta.innerHTML = '<span class="saved">' + CHECK + "Saved</span>";
+      if (v.year) a._meta.appendChild(document.createTextNode(" • " + v.year));
+    } else {
+      a._meta.textContent = [views(v.downloads), v.year].filter(Boolean).join(" • ");
+    }
+  }
+
+  window.addEventListener("scroll", function () { grid.schedule(); }, { passive: true });
+  var resizeTimer = 0;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { if (grid.feed) { grid.measure(); grid.update(); } }, 100);
+  });
+
+  // ---------- chips ----------
+  CHIPS.forEach(function (c) {
+    if (c.sep) { chipBar.appendChild(el("span", { class: "chip-sep", "aria-hidden": "true" })); return; }
+    var b = el("button", { class: "chip", type: "button", "aria-pressed": "false", title: c.local ? "Saved on this device" : "Online (archive.org)" });
+    if (!c.local) b.innerHTML = GLOBE;
+    b.appendChild(document.createTextNode(c.label));
+    b.dataset.key = c.key;
+    b.onclick = function () { location.hash = c === CHIPS[0] ? "#/" : "#/c/" + c.key; };
+    chipBar.appendChild(b);
+  });
+  function setChip(key) {
+    chipBar.hidden = !key;
+    chipBar.querySelectorAll(".chip").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.key === key)); });
+  }
+
+  // ---------- watch page ----------
+  var lastFeed = null;
+  var watchToken = 0;
+
+  function videoParts(files) {
+    var groups = new Map();
+    files.forEach(function (f) {
+      if (!/\.mp4$/i.test(f.name)) return;
+      var key = f.source === "derivative" && f.original ? f.original : f.name;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(f);
+    });
+    var parts = [];
+    groups.forEach(function (list) {
+      // The archive's small derivative MP4 is light on a Chromebook.
+      list.sort(function (a, b) {
+        var da = a.source === "derivative" ? 0 : 1, db = b.source === "derivative" ? 0 : 1;
+        return da - db || (+a.size || 0) - (+b.size || 0);
+      });
+      parts.push(list[0]);
+    });
+    parts.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); });
+    return parts;
+  }
+  function htmlToText(html) {
+    var doc = new DOMParser().parseFromString(String(html).replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>/gi, "\n\n"), "text/html");
+    return (doc.body.textContent || "").replace(/\n{3,}/g, "\n\n").trim();
+  }
+
+  function renderUpNext(box, id) {
+    var feed = lastFeed || chipFeed(CHIPS[0]);
+    function draw() {
+      var list = feed.items.filter(function (v) { return v.id !== id; }).slice(0, 20);
+      box.replaceChildren.apply(box, list.map(function (v) { var c = makeCard(); fillCard(c, v); return c; }));
+      if (!list.length && !feed.done && !feed.error) box.appendChild(el("div", { class: "spinner" }));
+    }
+    feed.onChange = draw;
+    if (!feed.items.length) loadMore(feed);
+    draw();
+  }
+
+  // info: { title, creator, stats, desc, license, parts: [{ src, label, seconds }], notice }
+  function renderInfo(main, side, next, player, id, info) {
+    document.title = info.title + " - LiteTube";
+    var current = 0, buttons = [];
+    function play(i, auto) {
+      current = i;
+      player.src = info.parts[i].src;
+      if (auto) player.play().catch(function () {});
+      buttons.forEach(function (b, j) { b.setAttribute("aria-current", String(j === i)); });
+    }
+    player.onended = function () { if (current + 1 < info.parts.length) play(current + 1, true); };
+    play(0, false);
+
+    var descBox = el("div", { class: "desc", tabindex: "0", role: "button", "aria-expanded": "false" }, [
+      el("p", { class: "stats", text: info.stats }),
+      info.desc ? el("div", { class: "text", text: info.desc }) : null,
+      el("div", { class: "links" }, [
+        info.license ? el("a", { href: info.license, target: "_blank", rel: "noopener license", text: licenseName(info.license) }) : null,
+        el("a", { href: "https://archive.org/details/" + encodeURIComponent(id), target: "_blank", rel: "noopener", text: "Source on archive.org" })
+      ])
+    ]);
+    function open() { descBox.classList.add("open"); descBox.setAttribute("aria-expanded", "true"); }
+    descBox.onclick = open;
+    descBox.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } };
+
+    var p0 = info.parts[0];
+    main.replaceChildren.apply(main, [
+      player,
+      info.notice ? el("p", { class: "notice", text: info.notice }) : null,
+      el("h1", { text: info.title }),
+      el("div", { class: "channel" }, [
+        el("span", { class: "avatar", style: "background:" + avatarColor(info.creator), "aria-hidden": "true", text: info.creator.charAt(0).toUpperCase() }),
+        el("div", {}, [el("b", { text: info.creator }), el("small", { text: info.parts.length > 1 ? info.parts.length + " videos" : (p0.seconds ? clock(p0.seconds) : "") })])
+      ]),
+      descBox
+    ].filter(Boolean));
+    if (info.parts.length > 1) {
+      var list = el("div", { class: "parts" }, [el("h2", { text: info.title })]);
+      info.parts.forEach(function (p, i) {
+        var b = el("button", { class: "part", type: "button" }, [el("span", { text: String(i + 1) }), p.label + (p.seconds ? "  (" + clock(p.seconds) + ")" : "")]);
+        b.onclick = function () { play(i, true); };
+        buttons.push(b);
+        list.appendChild(b);
+      });
+      buttons[0].setAttribute("aria-current", "true");
+      side.insertBefore(list, next);
+    }
+  }
+
+  function loadOnline(id, token, main, side, next, player, notice) {
+    fetch("https://archive.org/metadata/" + encodeURIComponent(id))
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (data) {
+        if (token !== watchToken) return;
+        var m = data.metadata;
+        if (!m) throw new Error("missing");
+        var license = String(first(m.licenseurl) || "");
+        if (!/creativecommons\.org|publicdomain/.test(license)) {
+          main.replaceChildren(el("p", { class: "empty", text: "This video has no free license, so LiteTube does not play it." }));
+          return;
+        }
+        var parts = videoParts(data.files || []);
+        if (!parts.length) {
+          main.replaceChildren(el("p", { class: "empty", text: "This item has no MP4 video." }));
+          return;
+        }
+        var base = "https://archive.org/download/" + encodeURIComponent(id) + "/";
+        var known = lastFeed && lastFeed.items.find(function (v) { return v.id === id; });
+        var year = String(first(m.year) || first(m.date) || "").slice(0, 4);
+        renderInfo(main, side, next, player, id, {
+          title: String(first(m.title) || id),
+          creator: String(first(m.creator) || "Internet Archive"),
+          stats: [known ? views(known.downloads) : "", year].filter(Boolean).join("  "),
+          desc: htmlToText(first(m.description) || ""),
+          license: license,
+          notice: notice,
+          parts: parts.map(function (p) {
+            return {
+              src: base + p.name.split("/").map(encodeURIComponent).join("/"),
+              label: p.title || p.name.split("/").pop().replace(/\.mp4$/i, "").replace(/_+/g, " "),
+              seconds: +p.length || 0
+            };
+          })
+        });
+      })
+      .catch(function () {
+        if (token !== watchToken) return;
+        var retry = el("button", { class: "btn", type: "button", text: "Retry" });
+        retry.onclick = function () { showWatch(id); };
+        main.replaceChildren(el("div", { class: "empty" }, [el("p", { text: "This video needs internet (archive.org)." }), retry]));
+      });
+  }
+
+  function showWatch(id) {
+    grid.unmount();
+    setChip(null);
+    var token = ++watchToken;
+    var local = LOCAL_BY_ID.get(id);
+    var player = el("video", { class: "player", controls: "", autoplay: "", preload: "metadata", playsinline: "" });
+    var main = el("section", {}, [player, el("h1", { class: "skel", style: "height:28px;width:60%" })]);
+    var next = el("div", {});
+    var side = el("aside", { class: "next" }, [next]);
+    app.replaceChildren(el("div", { class: "watch" }, [main, side]));
+    window.scrollTo(0, 0);
+    renderUpNext(next, id);
+
+    if (!local) {
+      player.poster = thumbFor({ id: id });
+      loadOnline(id, token, main, side, next, player, "");
+      return;
+    }
+    player.poster = local.thumb;
+    // If the video pack is not unzipped yet, play the same video from archive.org.
+    player.addEventListener("error", function onErr() {
+      player.removeEventListener("error", onErr);
+      if (token !== watchToken) return;
+      if (navigator.onLine) {
+        loadOnline(id, token, main, side, next, player, "This video is not in your videos folder yet, so it plays from archive.org. Unzip the video packs next to index.html to watch offline.");
+      } else {
+        main.replaceChildren(el("p", { class: "empty", text: "This video is not in your videos folder. Unzip the video packs next to index.html." }));
+      }
+    });
+    renderInfo(main, side, next, player, id, {
+      title: local.title,
+      creator: local.creator || "Internet Archive",
+      stats: [local.category === "blender" ? "Blender open movie" : "Classic cartoon", local.year, "Saved on this device"].filter(Boolean).join("  •  "),
+      desc: "",
+      license: local.license,
+      parts: [{ src: local.file, label: local.title, seconds: local.seconds }]
+    });
+  }
+
+  // ---------- router ----------
+  function route() {
+    var hash = location.hash.replace(/^#\/?/, "");
+    var watch = /^watch\/(.+)$/.exec(hash);
+    if (watch) { showWatch(decodeURIComponent(watch[1])); return; }
+    watchToken++;
+
+    var search = /^search\?(.*)$/.exec(hash);
+    if (search) {
+      var q = (new URLSearchParams(search[1]).get("q") || "").trim();
+      searchBox.value = q;
+      if (!words(q).length) { location.hash = "#/"; return; }
+      document.title = q + " - LiteTube";
+      setChip(null);
+      lastFeed = searchFeed(q);
+      grid.mount(lastFeed, "list");
+      return;
+    }
+
+    var key = (/^c\/(\w+)$/.exec(hash) || [])[1];
+    var chip = (key && CHIPS.find(function (c) { return c.key === key; })) || CHIPS[0];
+    searchBox.value = "";
+    document.title = "LiteTube";
+    setChip(chip.key);
+    lastFeed = chipFeed(chip);
+    grid.mount(lastFeed, "grid");
+  }
+
+  document.getElementById("search-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var q = searchBox.value.trim();
+    searchBox.blur();
+    location.hash = words(q).length ? "#/search?q=" + encodeURIComponent(q) : "#/";
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "/" && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) {
+      e.preventDefault(); searchBox.focus();
+    }
+  });
+  window.addEventListener("hashchange", function () { grid.unmount(); route(); });
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  route();
+})();
+</script>
 </body>
 </html>
