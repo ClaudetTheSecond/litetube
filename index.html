@@ -271,6 +271,7 @@ body.side-pinned .banner { margin-left: 264px; }
   // copied or loaded into memory. The browser reads from disk only what the player asks for.
   var RELEASE_URL = "https://github.com/ClaudetTheSecond/litetube/releases/latest";
   var REPO_URL = "https://github.com/ClaudetTheSecond/litetube";
+  var VERSION = "2026-12-13";   // shown in the sidebar, so you can see which copy is open
   var packIndex = new Map();   // "Sintel.mp4" -> { file, lho, size }
   var packs = { stored: 0, ready: 0, needPermission: [], missing: [], sessionOnly: false };
   var CAN_REMEMBER = "showOpenFilePicker" in window && "indexedDB" in window;
@@ -969,7 +970,8 @@ body.side-pinned .banner { margin-left: 264px; }
     }
     side.replaceChildren.apply(side, top.concat(
       cats.length ? [el("hr"), el("h2", { text: "Explore" })].concat(cats) : [],
-      [el("hr"), add, files, get, el("small", { text: "Tip: drop ZIPs or videos on the page. Press / to search, C for captions." })]).filter(Boolean));
+      [el("hr"), add, files, get, el("small", { text: "Tip: drop ZIPs or videos on the page. Press / to search, C for captions." }),
+       el("small", { text: "LiteTube version " + VERSION + " \u2022 " + LIBRARY_COUNT + " videos" })]).filter(Boolean));
     markSide();
   }
   var filesOpen = false;
