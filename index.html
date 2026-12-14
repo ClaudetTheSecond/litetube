@@ -43,7 +43,7 @@ button { font: inherit; color: inherit; }
   border: 1px solid var(--line); border-right: 0; border-radius: 20px 0 0 20px;
   background: #121212; color: var(--text); font: inherit; font-size: 16px;
 }
-.search input:focus { outline: none; border-color: #1c62b9; }
+.search input:focus { outline: none; border-color: #3ea6ff; box-shadow: inset 0 0 0 1px #3ea6ff; }
 .search button {
   width: 64px; height: 40px; border: 1px solid var(--line); border-radius: 0 20px 20px 0;
   background: #222; cursor: pointer; display: grid; place-items: center;
@@ -51,7 +51,7 @@ button { font: inherit; color: inherit; }
 .search button:hover { background: var(--hover); }
 .search svg { width: 22px; height: 22px; fill: var(--text); }
 .packs-btn {
-  flex: none; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 18px;
+  flex: none; height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 20px;
   background: none; font-weight: 500; cursor: pointer; white-space: nowrap;
 }
 .packs-btn:hover { background: var(--raised); }
@@ -202,13 +202,17 @@ body.side-pinned .banner { margin-left: 264px; }
 }
 
 @media (max-width: 1000px) {
-  .watch { grid-template-columns: 1fr; }
+  .watch { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
   main { padding: 8px 12px 32px; }
   .chips { padding: 8px 12px; }
   .logo span { display: none; }
-  .packs-btn { padding: 0 10px; }
+  .packs-btn { padding: 0; width: 40px; font-size: 20px; }
+  .packs-btn .lbl, .packs-btn .cnt { display: none; }   /* only the + on a phone */
+  .top { gap: 8px; padding: 0 8px; }
+  .search button { width: 48px; }
+  .channel { flex-wrap: wrap; }
   .banner { margin: 4px 12px 8px; }
 }
 </style>
@@ -576,7 +580,9 @@ body.side-pinned .banner { margin-left: 264px; }
     renderChips();
     var saved = savedCount();
     var total = saved + LOCAL.length - LIBRARY_COUNT;
-    packsBtn.textContent = total ? "+ Add videos (" + total + " saved)" : "+ Add videos";
+    packsBtn.replaceChildren(el("span", { "aria-hidden": "true", text: "+" }), el("span", { class: "lbl", text: " Add videos" }),
+      total ? el("span", { class: "cnt", text: " (" + total + " saved)" }) : "");
+    packsBtn.setAttribute("aria-label", "Add videos" + (total ? ", " + total + " saved" : ""));
     packsBtn.title = (saved ? "Add more video packs" : "Pick the litetube-videos ZIP files in Downloads") +
       " (this copy lists " + LIBRARY_COUNT + " videos)";
     packsBtn.hidden = false;
@@ -766,6 +772,16 @@ body.side-pinned .banner { margin-left: 264px; }
       this.box.appendChild(this.status);
       app.replaceChildren(this.box);
       this.measure();
+      // Measure again when the list width changes (a scrollbar appears, the sidebar opens or closes).
+      var self = this, lastW = this.box.clientWidth;
+      if (window.ResizeObserver) {
+        this.observer = new ResizeObserver(function () {
+          if (!self.box || self.box.clientWidth === lastW) return;
+          lastW = self.box.clientWidth;
+          self.measure(); self.update();
+        });
+        this.observer.observe(this.box);
+      }
       if (!feed.items.length) loadMore(feed);
       this.update();
       window.scrollTo(0, feed.scrollY);
@@ -775,6 +791,7 @@ body.side-pinned .banner { margin-left: 264px; }
       if (this.feed) this.feed.scrollY = window.scrollY;
       this.live.forEach(function (n) { this.release(n); }, this);
       this.live.clear();
+      if (this.observer) { this.observer.disconnect(); this.observer = null; }
       this.feed = null; this.box = null;
     },
     measure: function () {
