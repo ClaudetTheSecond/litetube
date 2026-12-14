@@ -272,6 +272,8 @@ body.side-pinned .banner { margin-left: 264px; }
   var RELEASE_URL = "https://github.com/ClaudetTheSecond/litetube/releases/latest";
   var REPO_URL = "https://github.com/ClaudetTheSecond/litetube";
   var VERSION = "2026-12-13";   // shown in the sidebar, so you can see which copy is open
+  // A new link for every click: a school proxy or the Files app cannot hand back an old stored ZIP.
+  function newestZipUrl() { return "https://codeload.github.com/ClaudetTheSecond/litetube/zip/refs/heads/main?v=" + Date.now(); }
   var packIndex = new Map();   // "Sintel.mp4" -> { file, lho, size }
   var packs = { stored: 0, ready: 0, needPermission: [], missing: [], sessionOnly: false };
   var CAN_REMEMBER = "showOpenFilePicker" in window && "indexedDB" in window;
@@ -601,7 +603,7 @@ body.side-pinned .banner { margin-left: 264px; }
     else if (unknown) {
       msg = "Your packs have " + unknown + " videos that this copy of LiteTube does not know. This copy is old. " +
         "Download the newest LiteTube ZIP (Code, then Download ZIP) and open the index.html inside it.";
-      link = REPO_URL; linkText = "Get the newest LiteTube";
+      link = newestZipUrl(); linkText = "Get the newest LiteTube";
     }
     else if (packs.needPermission.length) msg = "Chrome needs one click to open your video packs again. Tip: choose “Allow on every visit”.";
     else if (!saved && !packs.stored && !packs.sessionOnly) msg = "Download the video packs, then click + Add videos and pick them in Downloads. You do not need to unzip or move them.";
@@ -956,6 +958,10 @@ body.side-pinned .banner { margin-left: 264px; }
     add.onclick = function () { closeDrawer(); addPacks(); };
     var get = sideLink(RELEASE_URL, "Get video packs", ICONS.get);
     get.target = "_blank"; get.rel = "noopener";
+    var newest = sideLink("#", "Get newest LiteTube", ICONS.get);
+    newest.target = "_blank"; newest.rel = "noopener";
+    newest.title = "Downloads the newest LiteTube ZIP. Open the index.html inside it.";
+    newest.onclick = function () { newest.href = newestZipUrl(); };   // fresh link at click time
     var files = null;
     if (fileList.length) {
       var ul = el("ul");
@@ -970,7 +976,7 @@ body.side-pinned .banner { margin-left: 264px; }
     }
     side.replaceChildren.apply(side, top.concat(
       cats.length ? [el("hr"), el("h2", { text: "Explore" })].concat(cats) : [],
-      [el("hr"), add, files, get, el("small", { text: "Tip: drop ZIPs or videos on the page. Press / to search, C for captions." }),
+      [el("hr"), add, files, get, newest, el("small", { text: "Tip: drop ZIPs or videos on the page. Press / to search, C for captions." }),
        el("small", { text: "LiteTube version " + VERSION + " \u2022 " + LIBRARY_COUNT + " videos" })]).filter(Boolean));
     markSide();
   }
